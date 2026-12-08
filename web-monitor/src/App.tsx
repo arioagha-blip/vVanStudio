@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { User } from 'firebase/auth';
 import { RefreshCw, X } from 'lucide-react';
 import { DownloadPage } from './components/DownloadPage';
@@ -96,9 +96,12 @@ export function App() {
   const [route, setRoute] = useState<ActiveRoute>(initial.route);
   const [themeId, setThemeId] = useState<ThemeId>(initial.theme);
   const [hasFirebaseConfig, setHasFirebaseConfig] = useState(true);
+  const [firebaseConfigVersion, setFirebaseConfigVersion] = useState(0);
+  const [openConfigNonce, setOpenConfigNonce] = useState(0);
   const [user, setUser] = useState<User | null>(null);
   const [signingIn, setSigningIn] = useState(false);
   const [toast, setToast] = useState<{ message: string; isError: boolean } | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [showInstallModal, setShowInstallModal] = useState(false);
   const [availableUpdateVersion, setAvailableUpdateVersion] = useState<string | null>(null);
@@ -107,23 +110,11 @@ export function App() {
   const checkFirebaseConfig = async () => {
     const cfg = await resolveFirebaseConfig();
     setHasFirebaseConfig(Boolean(cfg));
+    setFirebaseConfigVersion((v) => v + 1);
   };
 
   useEffect(() => {
     checkFirebaseConfig();
-
-    let unsubAuth: (() => void) | null = null;
-    subscribeAuthState((nextUser) => {
-      setUser(nextUser);
-      if (nextUser) {
-        syncUserProfileAndEmailLookup(nextUser);
-        setRoute((prev) =>
-          prev.kind === 'landing' ? { kind: 'portal', isDemo: false } : prev
-        );
-      }
-    }).then((fn) => {
-      unsubAuth = fn;
-    });
 
     const handlePopState = () => {
       const next = parseInitialRoute();
@@ -144,9 +135,33 @@ export function App() {
       window.removeEventListener('popstate', handlePopState);
       window.removeEventListener('beforeinstallprompt', handleBeforeInstall);
       unsubscribeUpdates();
-      unsubAuth?.();
     };
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    let unsubAuth: (() => void) | null = null;
+    subscribeAuthState((nextUser) => {
+      if (cancelled) return;
+      setUser(nextUser);
+      if (nextUser) {
+        syncUserProfileAndEmailLookup(nextUser);
+        setRoute((prev) =>
+          prev.kind === 'landing' ? { kind: 'portal', isDemo: false } : prev
+        );
+      }
+    }).then((fn) => {
+      if (cancelled) {
+        fn();
+      } else {
+        unsubAuth = fn;
+      }
+    });
+    return () => {
+      cancelled = true;
+      unsubAuth?.();
+    };
+  }, [firebaseConfigVersion]);
 
   useEffect(() => {
     if (route.kind === 'download') {
@@ -161,11 +176,29 @@ export function App() {
   }, [route.kind]);
 
   const showToast = (message: string, isError = false) => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
     setToast({ message, isError });
-    window.setTimeout(() => setToast(null), 3600);
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast(null);
+      toastTimerRef.current = null;
+    }, isError ? 6500 : 3600);
   };
 
   const handleGoogleSignIn = async () => {
+    const cfg = await resolveFirebaseConfig();
+    if (!cfg) {
+      setHasFirebaseConfig(false);
+      setRoute({ kind: 'landing' });
+      setOpenConfigNonce((n) => n + 1);
+      showToast(
+        'Hubungkan Firebase Web 1x terlebih dahulu pada panel kuning di bawah agar Login Google aktif.',
+        true
+      );
+      return;
+    }
+
     setSigningIn(true);
     try {
       const signedUser = await signInWithGoogleWeb();
@@ -274,6 +307,7 @@ export function App() {
             <LandingPage
               themeId={themeId}
               hasFirebaseConfig={hasFirebaseConfig}
+              openConfigNonce={openConfigNonce}
               signingIn={signingIn}
               onGoogleSignIn={handleGoogleSignIn}
               onOpenTreasurerDemo={() => setRoute({ kind: 'portal', isDemo: true })}
@@ -285,6 +319,7 @@ export function App() {
               onOpenInstallGuide={() => setShowInstallModal(true)}
               onOpenPrivacy={() => navigateToPrivacy('/privasi')}
               onConfigUpdated={checkFirebaseConfig}
+              onToast={showToast}
             />
           )}
 
