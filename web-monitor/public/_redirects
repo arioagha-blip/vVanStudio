@@ -1,0 +1,10 @@
+/download          /index.html   200
+/download/*        /index.html   200
+/unduh             /index.html   200
+/unduh/*           /index.html   200
+/privasi           /index.html   200
+/privasi/*         /index.html   200
+/privacy-policy    /index.html   200
+/privacy-policy/*  /index.html   200
+/laporan/*         /index.html   200
+/*                 /index.html   200

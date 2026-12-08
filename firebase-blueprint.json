@@ -1,0 +1,360 @@
+{
+  "entities": {
+    "ClassRoom": {
+      "title": "ClassRoom",
+      "description": "Shared classroom treasury workspace with owner & co-treasurer collaboration, QRIS config, report background, custom categories, and bounded member UID list.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Display name of the class." },
+        "classCode": { "type": "string", "description": "Uppercase invite code used by members to join." },
+        "treasurerUid": { "type": "string", "description": "Firebase Auth UID of the primary class owner treasurer." },
+        "treasurerName": { "type": "string", "description": "Display name of the primary treasurer." },
+        "coTreasurerUids": { "type": "array", "description": "Optional bounded list (<= 20) of additional co-treasurer UIDs." },
+        "coTreasurers": { "type": "array", "description": "Optional bounded list (<= 20) of co-treasurer profile metadata objects." },
+        "merchantName": { "type": "string", "description": "QRIS merchant or recipient name." },
+        "qrisImageBase64": { "type": "string", "description": "Optional compressed Base64 QRIS image uploaded by treasurer." },
+        "monitorEnabled": { "type": "boolean", "description": "Whether public unauthenticated Web Monitor link access is active." },
+        "reportBackground": { "type": "string", "description": "Optional public report visual background preset ID." },
+        "customCategories": { "type": "array", "description": "Optional bounded list (<= 30) of custom income/expense categories." },
+        "defaultFee": { "type": "integer", "description": "Default contribution amount per period in IDR." },
+        "defaultWeeklyAmount": { "type": "integer", "description": "Optional default weekly dues amount in IDR." },
+        "startWeekKey": { "type": "string", "description": "Optional starting ISO week key such as 2026-W01." },
+        "currency": { "type": "string", "description": "Optional currency code (default IDR)." },
+        "memberUids": { "type": "array", "description": "Bounded list of authenticated member & treasurer UIDs belonging to the class." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of class creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last update." }
+      },
+      "required": ["name", "classCode", "treasurerUid", "treasurerName", "merchantName", "defaultFee", "memberUids", "createdAt", "updatedAt"]
+    },
+    "ClassCodeLookup": {
+      "title": "ClassCodeLookup",
+      "description": "Exact-code lookup document mapping an uppercase class code to its class ID.",
+      "type": "object",
+      "properties": {
+        "classId": { "type": "string", "description": "Target ClassRoom document ID." },
+        "className": { "type": "string", "description": "Display name of the class." },
+        "treasurerUid": { "type": "string", "description": "Owner treasurer UID who owns the class." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["classId", "className", "treasurerUid", "createdAt"]
+    },
+    "EmailLookup": {
+      "title": "EmailLookup",
+      "description": "Exact SHA-256 hashed email lookup allowing treasurers to invite co-treasurers without exposing plaintext email lists.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID associated with the hashed email." },
+        "displayName": { "type": "string", "description": "Display name of the user." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["uid", "displayName", "createdAt", "updatedAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private owner-only user profile document.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID." },
+        "displayName": { "type": "string", "description": "User display name." },
+        "email": { "type": "string", "description": "User email (readable only by owner UID)." },
+        "photoBase64": { "type": "string", "description": "Optional compressed Base64 profile avatar chosen via Photo Picker." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["uid", "displayName", "createdAt", "updatedAt"]
+    },
+    "KasPeriod": {
+      "title": "KasPeriod",
+      "description": "Billing period or multi-month dues bill (Mingguan, Bulanan, Sekali Bayar, Tabungan).",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "description": "Period or bill title such as Kas Bulanan Genap or Iuran Study Tour." },
+        "type": { "type": "string", "enum": ["ROUTINE", "EVENT"], "description": "Core period category." },
+        "scheme": { "type": "string", "enum": ["MINGGUAN", "BULANAN", "SEKALI_BAYAR", "TABUNGAN"], "description": "Optional granular billing scheme." },
+        "startMonth": { "type": "integer", "description": "Optional start month (1-12)." },
+        "startYear": { "type": "integer", "description": "Optional start year." },
+        "endMonth": { "type": "integer", "description": "Optional end month (1-12)." },
+        "endYear": { "type": "integer", "description": "Optional end year." },
+        "monthKeys": { "type": "array", "description": "Optional list of month keys covered by this bill (e.g. 2025-12, 2026-01)." },
+        "monthLabels": { "type": "array", "description": "Optional list of short month labels (e.g. Des, Jan, Feb)." },
+        "targetAmount": { "type": "integer", "description": "Target contribution amount per member per period in IDR." },
+        "dueDateLabel": { "type": "string", "description": "Human-readable due date or range label." },
+        "status": { "type": "string", "enum": ["ACTIVE", "ARCHIVED"], "description": "Period status." },
+        "treasurerUid": { "type": "string", "description": "Denormalized owner treasurer UID." },
+        "memberUids": { "type": "array", "description": "Denormalized member & co-treasurer UIDs." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["title", "type", "targetAmount", "dueDateLabel", "status", "treasurerUid", "memberUids", "createdAt", "updatedAt"]
+    },
+    "WeeklySchedule": {
+      "title": "WeeklySchedule",
+      "description": "Weekly dues schedule entry keyed by chronological weekKey.",
+      "type": "object",
+      "properties": {
+        "weekKey": { "type": "string", "description": "Chronological week key such as 2026-W01." },
+        "weekIndex": { "type": "integer", "description": "Numeric sort index of the week." },
+        "label": { "type": "string", "description": "Human-readable week label." },
+        "amountDue": { "type": "integer", "description": "Weekly dues target in IDR." },
+        "dueDate": { "type": "string", "description": "Due date string." },
+        "status": { "type": "string", "enum": ["upcoming", "active", "closed"], "description": "Schedule status." },
+        "treasurerUid": { "type": "string", "description": "Denormalized owner treasurer UID." },
+        "memberUids": { "type": "array", "description": "Denormalized member UIDs." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["weekKey", "weekIndex", "label", "amountDue", "dueDate", "status", "treasurerUid", "memberUids", "createdAt", "updatedAt"]
+    },
+    "ClassMember": {
+      "title": "ClassMember",
+      "description": "Student/member roster entry inside a class, including optional gender and synced weekly arrears counters.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Full name of the class member." },
+        "studentNumber": { "type": "string", "description": "Optional student ID or attendance number." },
+        "gender": { "type": "string", "description": "Optional gender ('L' / 'P' / 'Laki-laki' / 'Perempuan')." },
+        "email": { "type": "string", "description": "Optional student email address for bill reminders." },
+        "nim": { "type": "string", "description": "Optional student NIM." },
+        "telegramUsername": { "type": "string", "description": "Optional Telegram username." },
+        "joinedWeekKey": { "type": "string", "description": "First week key this member is expected to pay." },
+        "totalExpectedWeeks": { "type": "integer", "description": "Total active/due weeks since joinedWeekKey." },
+        "paidWeeksCount": { "type": "integer", "description": "Count of fully paid weeks." },
+        "arrearsWeeksCount": { "type": "integer", "description": "Count of unpaid or partially paid weeks." },
+        "arrearsAmount": { "type": "integer", "description": "Total outstanding arrears amount in IDR." },
+        "lastSyncedAt": { "type": "string", "format": "date-time", "description": "Last arrears sync timestamp." },
+        "linkedUid": { "type": "string", "description": "Optional Firebase Auth UID linked to this member." },
+        "treasurerUid": { "type": "string", "description": "Denormalized owner treasurer UID." },
+        "memberUids": { "type": "array", "description": "Denormalized member UIDs." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["name", "studentNumber", "treasurerUid", "memberUids", "createdAt", "updatedAt"]
+    },
+    "MemberPayment": {
+      "title": "MemberPayment",
+      "description": "Payment ledger state for a member within a billing period, month slot, or weekly schedule.",
+      "type": "object",
+      "properties": {
+        "periodId": { "type": "string", "description": "Parent KasPeriod ID (period ledger docs)." },
+        "weekKey": { "type": "string", "description": "WeeklySchedule weekKey (weekly ledger docs)." },
+        "monthKey": { "type": "string", "description": "Optional month key (e.g. 2025-12) for monthly bill slots." },
+        "monthLabel": { "type": "string", "description": "Optional short month label (e.g. Des)." },
+        "memberId": { "type": "string", "description": "ClassMember ID." },
+        "memberName": { "type": "string", "description": "Denormalized member display name." },
+        "targetAmount": { "type": "integer", "description": "Required total for this period." },
+        "paidAmount": { "type": "integer", "description": "Verified paid amount in IDR." },
+        "amountPaid": { "type": "integer", "description": "Paid amount in IDR for weekly payment records." },
+        "status": { "type": "string", "description": "Payment status (UNPAID/PENDING_VERIFICATION/PAID or pending/verified/rejected)." },
+        "method": { "type": "string", "description": "Payment method." },
+        "paidAtLabel": { "type": "string", "description": "Formatted payment date label." },
+        "paidAt": { "type": "string", "format": "date-time", "description": "Weekly payment timestamp." },
+        "verifiedBy": { "type": "string", "description": "UID or name of treasurer verifying weekly payment." },
+        "recordedByUid": { "type": "string", "description": "Optional UID of treasurer recording the payment." },
+        "note": { "type": "string", "description": "Optional payment note." },
+        "rejectionReason": { "type": "string", "description": "Optional reason when a QRIS submission was rejected." },
+        "treasurerUid": { "type": "string", "description": "Denormalized owner treasurer UID." },
+        "memberUids": { "type": "array", "description": "Denormalized member UIDs." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["memberId", "status", "method", "treasurerUid", "memberUids", "createdAt", "updatedAt"]
+    },
+    "QrisSubmission": {
+      "title": "QrisSubmission",
+      "description": "QRIS transfer proof submitted by a class member for treasurer verification.",
+      "type": "object",
+      "properties": {
+        "periodId": { "type": "string", "description": "KasPeriod ID." },
+        "memberId": { "type": "string", "description": "ClassMember ID." },
+        "memberName": { "type": "string", "description": "Member name." },
+        "submittedByUid": { "type": "string", "description": "UID of the authenticated submitter or web_guest." },
+        "amount": { "type": "integer", "description": "Submitted transfer amount in IDR." },
+        "note": { "type": "string", "description": "Optional transfer note." },
+        "proofImageBase64": { "type": "string", "description": "Compressed Base64 screenshot proof." },
+        "status": { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED"], "description": "Verification status." },
+        "rejectionReason": { "type": "string", "description": "Optional rejection reason from treasurer." },
+        "treasurerUid": { "type": "string", "description": "Denormalized owner treasurer UID." },
+        "coTreasurerUids": { "type": "array", "description": "Optional denormalized co-treasurer UIDs." },
+        "memberUids": { "type": "array", "description": "Denormalized member UIDs." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["periodId", "memberId", "memberName", "submittedByUid", "amount", "proofImageBase64", "status", "treasurerUid", "memberUids", "createdAt", "updatedAt"]
+    },
+    "KasIncome": {
+      "title": "KasIncome",
+      "description": "General treasury income entry (non-student dues such as donations, grants, initial cash, etc.) recorded by treasurers.",
+      "type": "object",
+      "properties": {
+        "periodId": { "type": "string", "description": "KasPeriod ID or 'umum'." },
+        "title": { "type": "string", "description": "Income title or source description." },
+        "category": { "type": "string", "description": "Income category." },
+        "amount": { "type": "integer", "description": "Income amount in IDR." },
+        "dateLabel": { "type": "string", "description": "Formatted income date label." },
+        "note": { "type": "string", "description": "Optional additional note." },
+        "receiptImageBase64": { "type": "string", "description": "Optional compressed Base64 proof image." },
+        "recordedByUid": { "type": "string", "description": "UID of treasurer recording the income." },
+        "treasurerUid": { "type": "string", "description": "Denormalized owner treasurer UID." },
+        "memberUids": { "type": "array", "description": "Denormalized member UIDs." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["periodId", "title", "category", "amount", "dateLabel", "recordedByUid", "treasurerUid", "memberUids", "createdAt", "updatedAt"]
+    },
+    "KasExpense": {
+      "title": "KasExpense",
+      "description": "Class expense entry recorded by the treasurer.",
+      "type": "object",
+      "properties": {
+        "periodId": { "type": "string", "description": "KasPeriod ID." },
+        "title": { "type": "string", "description": "Expense purpose/description." },
+        "category": { "type": "string", "description": "Expense category." },
+        "amount": { "type": "integer", "description": "Expense amount in IDR." },
+        "dateLabel": { "type": "string", "description": "Formatted expense date label." },
+        "note": { "type": "string", "description": "Optional additional note." },
+        "receiptImageBase64": { "type": "string", "description": "Optional compressed Base64 receipt image." },
+        "recordedByUid": { "type": "string", "description": "UID of treasurer recording the expense." },
+        "treasurerUid": { "type": "string", "description": "Denormalized owner treasurer UID." },
+        "memberUids": { "type": "array", "description": "Denormalized member UIDs." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["periodId", "title", "category", "amount", "dateLabel", "recordedByUid", "treasurerUid", "memberUids", "createdAt", "updatedAt"]
+    },
+    "SharedReport": {
+      "title": "SharedReport",
+      "description": "Isolated public report snapshot created by a treasurer with an unguessable 16+ char shareId, background theme, and active QRIS payload.",
+      "type": "object",
+      "properties": {
+        "shareId": { "type": "string", "description": "Unguessable random share token (>= 16 chars)." },
+        "classId": { "type": "string", "description": "Source ClassRoom ID." },
+        "className": { "type": "string", "description": "Class display name." },
+        "classCode": { "type": "string", "description": "Class invite code." },
+        "treasurerUid": { "type": "string", "description": "Owning treasurer UID." },
+        "coTreasurerUids": { "type": "array", "description": "Optional denormalized co-treasurer UIDs." },
+        "treasurerName": { "type": "string", "description": "Treasurer display name." },
+        "merchantName": { "type": "string", "description": "Active QRIS merchant/owner name." },
+        "qrisImageBase64": { "type": "string", "description": "Optional compressed Base64 QRIS code image." },
+        "reportBackground": { "type": "string", "description": "Optional visual background preset for public report." },
+        "whatsappMessage": { "type": "string", "description": "Optional custom WhatsApp broadcast message." },
+        "activeReminder": { "type": "object", "description": "Optional active bill reminder banner published by treasurer." },
+        "periodTitle": { "type": "string", "description": "Reporting period title." },
+        "defaultFee": { "type": "integer", "description": "Default contribution fee in IDR." },
+        "totalIncome": { "type": "integer", "description": "Total verified income in IDR." },
+        "totalExpense": { "type": "integer", "description": "Total expenses in IDR." },
+        "netBalance": { "type": "integer", "description": "Closing cash balance in IDR." },
+        "isActive": { "type": "boolean", "description": "Controls whether the public /laporan/:shareId link is accessible." },
+        "membersSummary": { "type": "array", "description": "Read-only member payment status snapshot." },
+        "transactionsSummary": { "type": "array", "description": "Read-only ledger transaction snapshot." },
+        "weeklyMatrixSummary": { "type": "object", "description": "Optional weekly dues matrix snapshot." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["shareId", "classId", "className", "classCode", "treasurerUid", "treasurerName", "merchantName", "periodTitle", "defaultFee", "totalIncome", "totalExpense", "netBalance", "isActive", "membersSummary", "transactionsSummary", "createdAt", "updatedAt"]
+    },
+    "ClassReminder": {
+      "title": "ClassReminder",
+      "description": "In-app and web bill reminder broadcast sent by treasurer to unpaid students.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "description": "Reminder title." },
+        "message": { "type": "string", "description": "Reminder message body." },
+        "periodId": { "type": "string", "description": "Optional target KasPeriod ID." },
+        "periodTitle": { "type": "string", "description": "Target period label." },
+        "reportUrl": { "type": "string", "description": "Optional public payment/report link." },
+        "recipientMemberIds": { "type": "array", "description": "List of unpaid member IDs targeted." },
+        "recipientCount": { "type": "integer", "description": "Count of targeted unpaid members." },
+        "channel": { "type": "string", "enum": ["APP", "EMAIL", "APP_AND_EMAIL"], "description": "Reminder delivery channel." },
+        "sentByUid": { "type": "string", "description": "Treasurer UID who sent the reminder." },
+        "sentByName": { "type": "string", "description": "Treasurer display name." },
+        "treasurerUid": { "type": "string", "description": "Denormalized owner treasurer UID." },
+        "memberUids": { "type": "array", "description": "Denormalized member UIDs." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["title", "message", "periodTitle", "recipientMemberIds", "recipientCount", "channel", "sentByUid", "sentByName", "treasurerUid", "memberUids", "createdAt"]
+    },
+    "PaymentConfirmation": {
+      "title": "PaymentConfirmation",
+      "description": "Self-service QRIS payment confirmation submitted by a student on /laporan/:shareId.",
+      "type": "object",
+      "properties": {
+        "shareId": { "type": "string", "description": "Target SharedReport shareId." },
+        "classId": { "type": "string", "description": "Target ClassRoom ID." },
+        "treasurerUid": { "type": "string", "description": "Owning treasurer UID." },
+        "coTreasurerUids": { "type": "array", "description": "Optional denormalized co-treasurer UIDs." },
+        "memberId": { "type": "string", "description": "Optional ClassMember ID." },
+        "memberName": { "type": "string", "description": "Student name." },
+        "periodId": { "type": "string", "description": "Optional KasPeriod ID or weekKey." },
+        "periodTitle": { "type": "string", "description": "Optional period or week label." },
+        "amount": { "type": "integer", "description": "Transfer amount in IDR." },
+        "note": { "type": "string", "description": "Optional note." },
+        "proofImageBase64": { "type": "string", "description": "Optional compressed Base64 transfer proof image." },
+        "status": { "type": "string", "enum": ["pending", "verified", "rejected"], "description": "Treasurer verification status." },
+        "rejectionReason": { "type": "string", "description": "Optional rejection reason." },
+        "verifiedByUid": { "type": "string", "description": "UID of treasurer who processed the confirmation." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["shareId", "classId", "treasurerUid", "memberName", "amount", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/classes/{classId}": {
+      "schema": { "$ref": "#/entities/ClassRoom" },
+      "description": "Top-level classroom treasury document."
+    },
+    "/classCodes/{code}": {
+      "schema": { "$ref": "#/entities/ClassCodeLookup" },
+      "description": "Exact-code lookup for joining a class."
+    },
+    "/emailLookup/{emailHash}": {
+      "schema": { "$ref": "#/entities/EmailLookup" },
+      "description": "SHA-256 hashed email lookup for inviting co-treasurers without exposing email lists."
+    },
+    "/userProfiles/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only user profile document."
+    },
+    "/classes/{classId}/periods/{periodId}": {
+      "schema": { "$ref": "#/entities/KasPeriod" },
+      "description": "Billing periods and multi-month dues belonging to a class."
+    },
+    "/classes/{classId}/weekly_schedules/{weekKey}": {
+      "schema": { "$ref": "#/entities/WeeklySchedule" },
+      "description": "Weekly dues schedules keyed by weekKey."
+    },
+    "/classes/{classId}/members/{memberId}": {
+      "schema": { "$ref": "#/entities/ClassMember" },
+      "description": "Members belonging to a class."
+    },
+    "/classes/{classId}/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/MemberPayment" },
+      "description": "Per-member per-period or per-week/month payment ledger."
+    },
+    "/classes/{classId}/qrisSubmissions/{submissionId}": {
+      "schema": { "$ref": "#/entities/QrisSubmission" },
+      "description": "QRIS proof submission queue."
+    },
+    "/classes/{classId}/incomes/{incomeId}": {
+      "schema": { "$ref": "#/entities/KasIncome" },
+      "description": "General class treasury income entries (non-student dues)."
+    },
+    "/classes/{classId}/expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/KasExpense" },
+      "description": "Class treasury expenses."
+    },
+    "/classes/{classId}/reminders/{reminderId}": {
+      "schema": { "$ref": "#/entities/ClassReminder" },
+      "description": "Bill reminders sent by treasurer for app notifications and web banners."
+    },
+    "/shared_reports/{shareId}": {
+      "schema": { "$ref": "#/entities/SharedReport" },
+      "description": "Publicly shareable isolated report snapshots."
+    },
+    "/payment_confirmations/{confirmationId}": {
+      "schema": { "$ref": "#/entities/PaymentConfirmation" },
+      "description": "Incoming QRIS payment confirmations submitted via public /laporan/:shareId links."
+    }
+  }
+}

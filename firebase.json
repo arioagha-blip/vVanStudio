@@ -1,0 +1,105 @@
+{
+  "firestore": [
+    {
+      "database": "ai-studio-android-kaskelas-f3a49f51-0a0a-4c83-ad93-1e2cf4f95293",
+      "rules": "firestore.rules"
+    }
+  ],
+  "hosting": {
+    "public": "web-monitor/dist",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**",
+      "**/*.apk"
+    ],
+    "rewrites": [
+      {
+        "source": "/download",
+        "destination": "/index.html"
+      },
+      {
+        "source": "/download/**",
+        "destination": "/index.html"
+      },
+      {
+        "source": "/unduh",
+        "destination": "/index.html"
+      },
+      {
+        "source": "/unduh/**",
+        "destination": "/index.html"
+      },
+      {
+        "source": "/privasi",
+        "destination": "/index.html"
+      },
+      {
+        "source": "/privasi/**",
+        "destination": "/index.html"
+      },
+      {
+        "source": "/privacy-policy",
+        "destination": "/index.html"
+      },
+      {
+        "source": "/privacy-policy/**",
+        "destination": "/index.html"
+      },
+      {
+        "source": "/laporan/**",
+        "destination": "/index.html"
+      },
+      {
+        "source": "**",
+        "destination": "/index.html"
+      }
+    ],
+    "headers": [
+      {
+        "source": "/sw.js",
+        "headers": [{ "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }]
+      },
+      {
+        "source": "/version.json",
+        "headers": [{ "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }]
+      },
+      {
+        "source": "/index.html",
+        "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
+      },
+      {
+        "source": "/manifest.webmanifest",
+        "headers": [{ "key": "Content-Type", "value": "application/manifest+json; charset=utf-8" }]
+      },
+      {
+        "source": "/app-ads.txt",
+        "headers": [
+          { "key": "Content-Type", "value": "text/plain; charset=utf-8" },
+          { "key": "Cache-Control", "value": "public, max-age=3600" }
+        ]
+      },
+      {
+        "source": "/downloads/*.apk",
+        "headers": [
+          { "key": "Content-Type", "value": "application/vnd.android.package-archive" },
+          { "key": "Content-Disposition", "value": "attachment; filename=\"KasKU.apk\"" },
+          { "key": "Cache-Control", "value": "no-cache" }
+        ]
+      },
+      {
+        "source": "/downloads/apk-meta.json",
+        "headers": [{ "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }]
+      }
+    ]
+  },
+  "emulators": {
+    "firestore": {
+      "host": "127.0.0.1",
+      "port": 8085
+    },
+    "ui": {
+      "enabled": false
+    }
+  }
+}

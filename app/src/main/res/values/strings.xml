@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">KasKU</string>
+    <string name="error_sign_in_cancelled">Login Google dibatalkan.</string>
+    <string name="error_network_generic">Terjadi gangguan koneksi. Coba lagi.</string>
+    <string name="cd_qris_image">Gambar QRIS resmi bendahara KasKU</string>
+    <string name="cd_proof_image">Foto bukti transfer QRIS</string>
+    <string name="cd_receipt_image">Foto nota pengeluaran kas</string>
+    <string name="menu_privacy_policy">Kebijakan Privasi</string>
+    <string name="privacy_policy_url">https://gen-lang-client-0505445186.web.app/privasi</string>
+</resources>

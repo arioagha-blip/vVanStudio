@@ -1,0 +1,51 @@
+{
+  "id": "/?source=pwa",
+  "name": "KasKU — Bendahara & Transparansi Kas Kelas",
+  "short_name": "KasKU",
+  "description": "Aplikasi kas kelas dan komunitas lintas OS (iOS, Android, Windows, macOS) dengan sinkronisasi cloud real-time, iuran QRIS, laporan PDF/Excel, dan backup instan.",
+  "lang": "id-ID",
+  "dir": "ltr",
+  "start_url": "/?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone", "minimal-ui"],
+  "orientation": "portrait-primary",
+  "background_color": "#EEFBF6",
+  "theme_color": "#059669",
+  "categories": ["finance", "education", "productivity"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Catat Kas Masuk / Keluar",
+      "short_name": "Catat Kas",
+      "url": "/?portal=transaksi",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Demo Portal Bendahara",
+      "short_name": "Demo",
+      "url": "/?demo=treasurer",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ],
+  "prefer_related_applications": false
+}

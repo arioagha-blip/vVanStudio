@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="kaskuBg" x1="6" y1="6" x2="58" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#064E3B"/>
+      <stop offset="50%" stop-color="#047857"/>
+      <stop offset="100%" stop-color="#0D9488"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#kaskuBg)"/>
+  <g transform="translate(9,9) scale(0.72)">
+    <path d="M37 10H15C10.03 10 6 14.03 6 19V47C6 51.97 10.03 56 15 56H47C51.97 56 56 51.97 56 47V31"
+          stroke="#FFFFFF" stroke-opacity="0.94" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M20 19V47" stroke="#FFFFFF" stroke-width="5.5" stroke-linecap="round"/>
+    <path d="M41 20L23 34L43 47" stroke="#FFFFFF" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="49" cy="15" r="10.5" fill="#FBBF24"/>
+    <circle cx="49" cy="15" r="5.8" stroke="#FEF3C7" stroke-width="2.6"/>
+    <rect x="47" y="36" width="9" height="6.5" rx="3.2" fill="#FFFFFF" fill-opacity="0.88"/>
+  </g>
+</svg>

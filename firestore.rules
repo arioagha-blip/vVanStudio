@@ -1,0 +1,796 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSha256Hex(id) {
+      return id is string && id.matches('^[a-f0-9]{64}$');
+    }
+
+    function isValidShareId(id) {
+      return id is string && id.size() >= 16 && id.size() <= 64 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isPublicMonitorActive(classData) {
+      return !('monitorEnabled' in classData) || classData.monitorEnabled == true;
+    }
+
+    function isPublicMonitorEnabled(classId) {
+      return isValidId(classId) &&
+             exists(/databases/$(database)/documents/classes/$(classId)) &&
+             isPublicMonitorActive(get(/databases/$(database)/documents/classes/$(classId)).data);
+    }
+
+    function isValidMemberUids(listVal) {
+      return listVal is list &&
+             listVal.size() >= 1 &&
+             listVal.size() <= 100 &&
+             listVal[0] is string;
+    }
+
+    function isValidCoTreasurerUids(listVal) {
+      return listVal is list &&
+             listVal.size() <= 20 &&
+             (listVal.size() == 0 || listVal[0] is string);
+    }
+
+    function isValidCoTreasurers(listVal) {
+      return listVal is list &&
+             listVal.size() <= 20 &&
+             (listVal.size() == 0 || listVal[0] is map);
+    }
+
+    function isValidStringArray(listVal, maxItems) {
+      return listVal is list &&
+             listVal.size() <= maxItems &&
+             (listVal.size() == 0 || listVal[0] is string);
+    }
+
+    function isClassTreasurerData(classData) {
+      return isSignedIn() && (
+        classData.treasurerUid == request.auth.uid ||
+        ('coTreasurerUids' in classData &&
+         classData.coTreasurerUids is list &&
+         request.auth.uid in classData.coTreasurerUids)
+      );
+    }
+
+    function isClassTreasurerAfter(classId) {
+      return isValidId(classId) &&
+             existsAfter(/databases/$(database)/documents/classes/$(classId)) &&
+             isClassTreasurerData(getAfter(/databases/$(database)/documents/classes/$(classId)).data);
+    }
+
+    function isClassTreasurer(classId) {
+      return isValidId(classId) &&
+             exists(/databases/$(database)/documents/classes/$(classId)) &&
+             isClassTreasurerData(get(/databases/$(database)/documents/classes/$(classId)).data);
+    }
+
+    function hasTreasurerAccessOnDoc(docData) {
+      return isSignedIn() && (
+        docData.treasurerUid == request.auth.uid ||
+        ('coTreasurerUids' in docData &&
+         docData.coTreasurerUids is list &&
+         request.auth.uid in docData.coTreasurerUids)
+      );
+    }
+
+    function isValidClassRoom(data) {
+      return data.name is string && data.name.size() >= 2 && data.name.size() <= 80 &&
+             data.classCode is string && data.classCode.size() >= 4 && data.classCode.size() <= 16 &&
+             data.classCode.matches('^[A-Z0-9]+$') &&
+             data.treasurerUid is string && data.treasurerUid.size() >= 1 && data.treasurerUid.size() <= 128 &&
+             data.treasurerName is string && data.treasurerName.size() >= 1 && data.treasurerName.size() <= 60 &&
+             (!('coTreasurerUids' in data) || isValidCoTreasurerUids(data.coTreasurerUids)) &&
+             (!('coTreasurers' in data) || isValidCoTreasurers(data.coTreasurers)) &&
+             data.merchantName is string && data.merchantName.size() >= 1 && data.merchantName.size() <= 80 &&
+             (!('qrisImageBase64' in data) || (data.qrisImageBase64 is string && data.qrisImageBase64.size() <= 350000)) &&
+             (!('monitorEnabled' in data) || data.monitorEnabled is bool) &&
+             (!('reportBackground' in data) || (data.reportBackground is string && data.reportBackground.size() <= 30)) &&
+             (!('customCategories' in data) || isValidStringArray(data.customCategories, 30)) &&
+             (!('defaultWeeklyAmount' in data) || (data.defaultWeeklyAmount is int && data.defaultWeeklyAmount > 0 && data.defaultWeeklyAmount <= 100000000)) &&
+             (!('startWeekKey' in data) || (data.startWeekKey is string && data.startWeekKey.size() <= 20)) &&
+             (!('currency' in data) || (data.currency is string && data.currency.size() <= 10)) &&
+             data.defaultFee is int && data.defaultFee > 0 && data.defaultFee <= 100000000 &&
+             isValidMemberUids(data.memberUids) &&
+             data.treasurerUid in data.memberUids &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidClassCodeDoc(data) {
+      return data.classId is string && isValidId(data.classId) &&
+             data.className is string && data.className.size() >= 2 && data.className.size() <= 80 &&
+             data.treasurerUid is string && data.treasurerUid.size() >= 1 && data.treasurerUid.size() <= 128 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidEmailLookup(data) {
+      return data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidUserProfile(data) {
+      return data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 160)) &&
+             (!('photoBase64' in data) || (data.photoBase64 is string && data.photoBase64.size() <= 200000)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPeriod(data) {
+      return data.title is string && data.title.size() >= 2 && data.title.size() <= 60 &&
+             data.type in ['ROUTINE', 'EVENT'] &&
+             (!('scheme' in data) || data.scheme in ['MINGGUAN', 'BULANAN', 'SEKALI_BAYAR', 'TABUNGAN']) &&
+             (!('startMonth' in data) || (data.startMonth is int && data.startMonth >= 1 && data.startMonth <= 12)) &&
+             (!('startYear' in data) || (data.startYear is int && data.startYear >= 2020 && data.startYear <= 2100)) &&
+             (!('endMonth' in data) || (data.endMonth is int && data.endMonth >= 1 && data.endMonth <= 12)) &&
+             (!('endYear' in data) || (data.endYear is int && data.endYear >= 2020 && data.endYear <= 2100)) &&
+             (!('monthKeys' in data) || isValidStringArray(data.monthKeys, 36)) &&
+             (!('monthLabels' in data) || isValidStringArray(data.monthLabels, 36)) &&
+             data.targetAmount is int && data.targetAmount > 0 && data.targetAmount <= 100000000 &&
+             data.dueDateLabel is string && data.dueDateLabel.size() <= 40 &&
+             data.status in ['ACTIVE', 'ARCHIVED'] &&
+             data.treasurerUid is string && data.treasurerUid.size() >= 1 && data.treasurerUid.size() <= 128 &&
+             isValidMemberUids(data.memberUids) &&
+             data.treasurerUid in data.memberUids &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidWeeklySchedule(data, weekKeyDocId) {
+      return data.weekKey is string && data.weekKey == weekKeyDocId && data.weekKey.size() >= 4 && data.weekKey.size() <= 20 &&
+             data.weekIndex is int && data.weekIndex >= 0 && data.weekIndex <= 5000 &&
+             data.label is string && data.label.size() >= 2 && data.label.size() <= 60 &&
+             data.amountDue is int && data.amountDue > 0 && data.amountDue <= 100000000 &&
+             data.dueDate is string && data.dueDate.size() <= 40 &&
+             data.status in ['upcoming', 'active', 'closed'] &&
+             data.treasurerUid is string && data.treasurerUid.size() >= 1 && data.treasurerUid.size() <= 128 &&
+             isValidMemberUids(data.memberUids) &&
+             data.treasurerUid in data.memberUids &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidMember(data) {
+      return data.name is string && data.name.size() >= 2 && data.name.size() <= 60 &&
+             data.studentNumber is string && data.studentNumber.size() <= 30 &&
+             (!('gender' in data) || data.gender in ['', 'L', 'P', 'Laki-laki', 'Perempuan']) &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 160 && (data.email.size() == 0 || data.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')))) &&
+             (!('nim' in data) || (data.nim is string && data.nim.size() <= 30)) &&
+             (!('telegramUsername' in data) || (data.telegramUsername is string && data.telegramUsername.size() <= 60)) &&
+             (!('joinedWeekKey' in data) || (data.joinedWeekKey is string && data.joinedWeekKey.size() <= 20)) &&
+             (!('totalExpectedWeeks' in data) || (data.totalExpectedWeeks is int && data.totalExpectedWeeks >= 0 && data.totalExpectedWeeks <= 5000)) &&
+             (!('paidWeeksCount' in data) || (data.paidWeeksCount is int && data.paidWeeksCount >= 0 && data.paidWeeksCount <= 5000)) &&
+             (!('arrearsWeeksCount' in data) || (data.arrearsWeeksCount is int && data.arrearsWeeksCount >= 0 && data.arrearsWeeksCount <= 5000)) &&
+             (!('arrearsAmount' in data) || (data.arrearsAmount is int && data.arrearsAmount >= 0 && data.arrearsAmount <= 100000000)) &&
+             (!('lastSyncedAt' in data) || (data.lastSyncedAt is timestamp && data.lastSyncedAt <= request.time)) &&
+             (!('linkedUid' in data) || (data.linkedUid is string && data.linkedUid.size() <= 128)) &&
+             data.treasurerUid is string && data.treasurerUid.size() >= 1 && data.treasurerUid.size() <= 128 &&
+             isValidMemberUids(data.memberUids) &&
+             data.treasurerUid in data.memberUids &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPeriodPayment(data) {
+      return data.periodId is string && isValidId(data.periodId) &&
+             data.memberId is string && isValidId(data.memberId) &&
+             data.memberName is string && data.memberName.size() >= 2 && data.memberName.size() <= 60 &&
+             (!('monthKey' in data) || (data.monthKey is string && data.monthKey.size() <= 20)) &&
+             (!('monthLabel' in data) || (data.monthLabel is string && data.monthLabel.size() <= 20)) &&
+             data.targetAmount is int && data.targetAmount > 0 && data.targetAmount <= 100000000 &&
+             data.paidAmount is int && data.paidAmount >= 0 && data.paidAmount <= 100000000 &&
+             data.status in ['UNPAID', 'PENDING_VERIFICATION', 'PAID'] &&
+             data.method in ['NONE', 'QRIS', 'CASH'] &&
+             data.paidAtLabel is string && data.paidAtLabel.size() <= 40 &&
+             (!('note' in data) || (data.note is string && data.note.size() <= 200)) &&
+             (!('recordedByUid' in data) || (data.recordedByUid is string && data.recordedByUid.size() <= 128)) &&
+             (!('rejectionReason' in data) || (data.rejectionReason is string && data.rejectionReason.size() <= 200)) &&
+             data.treasurerUid is string && data.treasurerUid.size() >= 1 && data.treasurerUid.size() <= 128 &&
+             isValidMemberUids(data.memberUids) &&
+             data.treasurerUid in data.memberUids &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidWeeklyPayment(data) {
+      return data.weekKey is string && data.weekKey.size() >= 4 && data.weekKey.size() <= 20 &&
+             data.memberId is string && isValidId(data.memberId) &&
+             data.amountPaid is int && data.amountPaid >= 0 && data.amountPaid <= 100000000 &&
+             data.method is string && data.method.size() >= 1 && data.method.size() <= 30 &&
+             data.status in ['pending', 'verified', 'rejected'] &&
+             (!('paidAt' in data) || (data.paidAt is timestamp && data.paidAt <= request.time)) &&
+             (!('verifiedBy' in data) || (data.verifiedBy is string && data.verifiedBy.size() <= 128)) &&
+             data.treasurerUid is string && data.treasurerUid.size() >= 1 && data.treasurerUid.size() <= 128 &&
+             isValidMemberUids(data.memberUids) &&
+             data.treasurerUid in data.memberUids &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidQrisSubmission(data) {
+      return data.periodId is string && isValidId(data.periodId) &&
+             data.memberId is string && isValidId(data.memberId) &&
+             data.memberName is string && data.memberName.size() >= 2 && data.memberName.size() <= 60 &&
+             data.submittedByUid is string && data.submittedByUid.size() >= 1 && data.submittedByUid.size() <= 128 &&
+             data.amount is int && data.amount > 0 && data.amount <= 100000000 &&
+             (!('note' in data) || (data.note is string && data.note.size() <= 200)) &&
+             data.proofImageBase64 is string && data.proofImageBase64.size() >= 10 && data.proofImageBase64.size() <= 350000 &&
+             data.status in ['PENDING', 'APPROVED', 'REJECTED'] &&
+             (!('rejectionReason' in data) || (data.rejectionReason is string && data.rejectionReason.size() <= 200)) &&
+             (!('coTreasurerUids' in data) || isValidCoTreasurerUids(data.coTreasurerUids)) &&
+             data.treasurerUid is string && data.treasurerUid.size() >= 1 && data.treasurerUid.size() <= 128 &&
+             isValidMemberUids(data.memberUids) &&
+             data.treasurerUid in data.memberUids &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidIncome(data) {
+      return data.periodId is string && isValidId(data.periodId) &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 80 &&
+             data.category is string && data.category.size() >= 2 && data.category.size() <= 40 &&
+             data.amount is int && data.amount > 0 && data.amount <= 100000000 &&
+             data.dateLabel is string && data.dateLabel.size() >= 2 && data.dateLabel.size() <= 40 &&
+             (!('note' in data) || (data.note is string && data.note.size() <= 300)) &&
+             (!('receiptImageBase64' in data) || (data.receiptImageBase64 is string && data.receiptImageBase64.size() <= 350000)) &&
+             data.recordedByUid is string && data.recordedByUid.size() >= 1 && data.recordedByUid.size() <= 128 &&
+             data.treasurerUid is string && data.treasurerUid.size() >= 1 && data.treasurerUid.size() <= 128 &&
+             isValidMemberUids(data.memberUids) &&
+             data.treasurerUid in data.memberUids &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidExpense(data) {
+      return data.periodId is string && isValidId(data.periodId) &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 80 &&
+             data.category is string && data.category.size() >= 2 && data.category.size() <= 40 &&
+             data.amount is int && data.amount > 0 && data.amount <= 100000000 &&
+             data.dateLabel is string && data.dateLabel.size() >= 2 && data.dateLabel.size() <= 40 &&
+             (!('note' in data) || (data.note is string && data.note.size() <= 300)) &&
+             (!('receiptImageBase64' in data) || (data.receiptImageBase64 is string && data.receiptImageBase64.size() <= 350000)) &&
+             data.recordedByUid is string && data.recordedByUid.size() >= 1 && data.recordedByUid.size() <= 128 &&
+             data.treasurerUid is string && data.treasurerUid.size() >= 1 && data.treasurerUid.size() <= 128 &&
+             isValidMemberUids(data.memberUids) &&
+             data.treasurerUid in data.memberUids &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidActiveReminder(rem) {
+      return rem is map &&
+             rem.keys().hasAll(['id', 'title', 'message', 'periodTitle', 'createdAtLabel']) &&
+             rem.keys().hasOnly(['id', 'title', 'message', 'periodTitle', 'createdAtLabel']) &&
+             rem.id is string && rem.id.size() >= 1 && rem.id.size() <= 128 &&
+             rem.title is string && rem.title.size() >= 2 && rem.title.size() <= 100 &&
+             rem.message is string && rem.message.size() >= 2 && rem.message.size() <= 1500 &&
+             rem.periodTitle is string && rem.periodTitle.size() >= 1 && rem.periodTitle.size() <= 80 &&
+             rem.createdAtLabel is string && rem.createdAtLabel.size() <= 40;
+    }
+
+    function isValidReminder(data) {
+      return data.title is string && data.title.size() >= 2 && data.title.size() <= 100 &&
+             data.message is string && data.message.size() >= 2 && data.message.size() <= 1500 &&
+             (!('periodId' in data) || isValidId(data.periodId)) &&
+             data.periodTitle is string && data.periodTitle.size() >= 1 && data.periodTitle.size() <= 80 &&
+             (!('reportUrl' in data) || (data.reportUrl is string && data.reportUrl.size() <= 300)) &&
+             data.recipientMemberIds is list && data.recipientMemberIds.size() <= 150 &&
+             data.recipientCount is int && data.recipientCount >= 0 && data.recipientCount <= 150 &&
+             data.channel in ['APP', 'EMAIL', 'APP_AND_EMAIL'] &&
+             data.sentByUid is string && data.sentByUid.size() >= 1 && data.sentByUid.size() <= 128 &&
+             data.sentByName is string && data.sentByName.size() >= 1 && data.sentByName.size() <= 60 &&
+             data.treasurerUid is string && data.treasurerUid.size() >= 1 && data.treasurerUid.size() <= 128 &&
+             isValidMemberUids(data.memberUids) &&
+             data.treasurerUid in data.memberUids &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidSharedReport(data, shareIdDoc) {
+      return data.shareId is string && data.shareId == shareIdDoc && isValidShareId(data.shareId) &&
+             data.classId is string && isValidId(data.classId) &&
+             data.className is string && data.className.size() >= 2 && data.className.size() <= 80 &&
+             data.classCode is string && data.classCode.size() >= 4 && data.classCode.size() <= 16 &&
+             data.treasurerUid is string && data.treasurerUid.size() >= 1 && data.treasurerUid.size() <= 128 &&
+             (!('coTreasurerUids' in data) || isValidCoTreasurerUids(data.coTreasurerUids)) &&
+             data.treasurerName is string && data.treasurerName.size() >= 1 && data.treasurerName.size() <= 60 &&
+             data.merchantName is string && data.merchantName.size() >= 1 && data.merchantName.size() <= 80 &&
+             (!('qrisImageBase64' in data) || (data.qrisImageBase64 is string && data.qrisImageBase64.size() <= 350000)) &&
+             (!('reportBackground' in data) || (data.reportBackground is string && data.reportBackground.size() <= 30)) &&
+             (!('whatsappMessage' in data) || (data.whatsappMessage is string && data.whatsappMessage.size() <= 1500)) &&
+             (!('activeReminder' in data) || data.activeReminder == null || isValidActiveReminder(data.activeReminder)) &&
+             data.periodTitle is string && data.periodTitle.size() >= 1 && data.periodTitle.size() <= 80 &&
+             data.defaultFee is int && data.defaultFee > 0 && data.defaultFee <= 100000000 &&
+             data.totalIncome is int && data.totalIncome >= 0 && data.totalIncome <= 1000000000 &&
+             data.totalExpense is int && data.totalExpense >= 0 && data.totalExpense <= 1000000000 &&
+             data.netBalance is int && data.netBalance >= -1000000000 && data.netBalance <= 1000000000 &&
+             data.isActive is bool &&
+             data.membersSummary is list && data.membersSummary.size() <= 150 &&
+             data.transactionsSummary is list && data.transactionsSummary.size() <= 250 &&
+             (!('weeklyMatrixSummary' in data) || data.weeklyMatrixSummary is map) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPaymentConfirmation(data) {
+      return data.shareId is string && isValidShareId(data.shareId) &&
+             data.classId is string && isValidId(data.classId) &&
+             data.treasurerUid is string && data.treasurerUid.size() >= 1 && data.treasurerUid.size() <= 128 &&
+             (!('coTreasurerUids' in data) || isValidCoTreasurerUids(data.coTreasurerUids)) &&
+             (!('memberId' in data) || isValidId(data.memberId)) &&
+             data.memberName is string && data.memberName.size() >= 2 && data.memberName.size() <= 60 &&
+             (!('periodId' in data) || isValidId(data.periodId)) &&
+             (!('periodTitle' in data) || (data.periodTitle is string && data.periodTitle.size() <= 80)) &&
+             data.amount is int && data.amount > 0 && data.amount <= 100000000 &&
+             (!('note' in data) || (data.note is string && data.note.size() <= 200)) &&
+             (!('proofImageBase64' in data) || (data.proofImageBase64 is string && data.proofImageBase64.size() >= 10 && data.proofImageBase64.size() <= 350000)) &&
+             data.status in ['pending', 'verified', 'rejected'] &&
+             (!('rejectionReason' in data) || (data.rejectionReason is string && data.rejectionReason.size() <= 200)) &&
+             (!('verifiedByUid' in data) || (data.verifiedByUid is string && data.verifiedByUid.size() <= 128)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // Owner-only private user profile
+    match /userProfiles/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && request.auth.uid == uid;
+      allow list: if false;
+      allow create: if isSignedIn() &&
+                       isValidId(uid) &&
+                       request.auth.uid == uid &&
+                       incoming().uid == request.auth.uid &&
+                       incoming().keys().hasAll(['uid', 'displayName', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['uid', 'displayName', 'email', 'photoBase64', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming());
+      allow update: if isSignedIn() &&
+                       isValidId(uid) &&
+                       request.auth.uid == uid &&
+                       incoming().uid == existing().uid &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoBase64', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(uid) && request.auth.uid == uid;
+    }
+
+    // Exact SHA-256 email hash lookup for inviting co-treasurers without exposing email lists
+    match /emailLookup/{emailHash} {
+      allow get: if isSignedIn() && isValidSha256Hex(emailHash);
+      allow list: if false;
+      allow create: if isSignedIn() &&
+                       isValidSha256Hex(emailHash) &&
+                       incoming().keys().hasAll(['uid', 'displayName', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['uid', 'displayName', 'createdAt', 'updatedAt']) &&
+                       incoming().uid == request.auth.uid &&
+                       isValidEmailLookup(incoming());
+      allow update: if isSignedIn() &&
+                       isValidSha256Hex(emailHash) &&
+                       existing().uid == request.auth.uid &&
+                       incoming().uid == existing().uid &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidEmailLookup(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidSha256Hex(emailHash) && existing().uid == request.auth.uid;
+    }
+
+    // Isolated public report snapshots (/laporan/:shareId)
+    match /shared_reports/{shareId} {
+      allow get: if isValidShareId(shareId) && (
+        existing().isActive == true ||
+        hasTreasurerAccessOnDoc(existing())
+      );
+      allow list: if hasTreasurerAccessOnDoc(existing());
+
+      allow create: if isSignedIn() &&
+                       isValidShareId(shareId) &&
+                       incoming().keys().hasAll(['shareId', 'classId', 'className', 'classCode', 'treasurerUid', 'treasurerName', 'merchantName', 'periodTitle', 'defaultFee', 'totalIncome', 'totalExpense', 'netBalance', 'isActive', 'membersSummary', 'transactionsSummary', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['shareId', 'classId', 'className', 'classCode', 'treasurerUid', 'coTreasurerUids', 'treasurerName', 'merchantName', 'qrisImageBase64', 'reportBackground', 'whatsappMessage', 'activeReminder', 'periodTitle', 'defaultFee', 'totalIncome', 'totalExpense', 'netBalance', 'isActive', 'membersSummary', 'transactionsSummary', 'weeklyMatrixSummary', 'createdAt', 'updatedAt']) &&
+                       isValidSharedReport(incoming(), shareId) &&
+                       isClassTreasurer(incoming().classId) &&
+                       incoming().treasurerUid == get(/databases/$(database)/documents/classes/$(incoming().classId)).data.treasurerUid;
+
+      allow update: if isSignedIn() &&
+                       isValidShareId(shareId) &&
+                       (hasTreasurerAccessOnDoc(existing()) || isClassTreasurer(existing().classId)) &&
+                       incoming().treasurerUid == existing().treasurerUid &&
+                       incoming().classId == existing().classId &&
+                       incoming().shareId == existing().shareId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidSharedReport(incoming(), shareId);
+
+      allow delete: if isSignedIn() && isValidShareId(shareId) &&
+                       (hasTreasurerAccessOnDoc(existing()) || isClassTreasurer(existing().classId));
+    }
+
+    // Public QRIS self-payment confirmations submitted from /laporan/:shareId
+    match /payment_confirmations/{confirmationId} {
+      allow get: if isSignedIn() && isValidId(confirmationId) && hasTreasurerAccessOnDoc(existing());
+      allow list: if hasTreasurerAccessOnDoc(existing());
+
+      allow create: if isValidId(confirmationId) &&
+                       incoming().keys().hasAll(['shareId', 'classId', 'treasurerUid', 'memberName', 'amount', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['shareId', 'classId', 'treasurerUid', 'coTreasurerUids', 'memberId', 'memberName', 'periodId', 'periodTitle', 'amount', 'note', 'proofImageBase64', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().status == 'pending' &&
+                       isValidPaymentConfirmation(incoming()) &&
+                       exists(/databases/$(database)/documents/shared_reports/$(incoming().shareId)) &&
+                       get(/databases/$(database)/documents/shared_reports/$(incoming().shareId)).data.isActive == true &&
+                       incoming().classId == get(/databases/$(database)/documents/shared_reports/$(incoming().shareId)).data.classId &&
+                       incoming().treasurerUid == get(/databases/$(database)/documents/shared_reports/$(incoming().shareId)).data.treasurerUid;
+
+      allow update: if isSignedIn() &&
+                       isValidId(confirmationId) &&
+                       (hasTreasurerAccessOnDoc(existing()) || isClassTreasurer(existing().classId)) &&
+                       existing().status == 'pending' &&
+                       incoming().status in ['verified', 'rejected'] &&
+                       isValidPaymentConfirmation(incoming()) &&
+                       incoming().shareId == existing().shareId &&
+                       incoming().classId == existing().classId &&
+                       incoming().treasurerUid == existing().treasurerUid &&
+                       incoming().memberName == existing().memberName &&
+                       incoming().amount == existing().amount &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'rejectionReason', 'verifiedByUid', 'updatedAt']);
+
+      allow delete: if false;
+    }
+
+    match /classCodes/{code} {
+      allow get: if isValidId(code);
+      allow list: if false;
+      allow create: if isSignedIn() &&
+                       isValidId(code) &&
+                       incoming().keys().hasAll(['classId', 'className', 'treasurerUid', 'createdAt']) &&
+                       incoming().keys().hasOnly(['classId', 'className', 'treasurerUid', 'createdAt']) &&
+                       incoming().treasurerUid == request.auth.uid &&
+                       isValidClassCodeDoc(incoming()) &&
+                       existsAfter(/databases/$(database)/documents/classes/$(incoming().classId)) &&
+                       getAfter(/databases/$(database)/documents/classes/$(incoming().classId)).data.treasurerUid == request.auth.uid;
+      allow update: if isSignedIn() &&
+                       isValidId(code) &&
+                       isClassTreasurer(existing().classId) &&
+                       isValidClassCodeDoc(incoming()) &&
+                       incoming().treasurerUid == existing().treasurerUid &&
+                       incoming().classId == existing().classId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['className']);
+      allow delete: if isSignedIn() && isValidId(code) && existing().treasurerUid == request.auth.uid;
+    }
+
+    match /classes/{classId} {
+      allow get: if isValidId(classId) && (
+        (isSignedIn() && request.auth.uid in existing().memberUids) ||
+        isPublicMonitorActive(existing())
+      );
+      allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+
+      allow create: if isSignedIn() &&
+                       isValidId(classId) &&
+                       incoming().keys().hasAll(['name', 'classCode', 'treasurerUid', 'treasurerName', 'merchantName', 'defaultFee', 'memberUids', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['name', 'classCode', 'treasurerUid', 'treasurerName', 'coTreasurerUids', 'coTreasurers', 'merchantName', 'qrisImageBase64', 'monitorEnabled', 'reportBackground', 'customCategories', 'defaultFee', 'defaultWeeklyAmount', 'startWeekKey', 'currency', 'memberUids', 'createdAt', 'updatedAt']) &&
+                       incoming().treasurerUid == request.auth.uid &&
+                       isValidClassRoom(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(classId) &&
+                       isValidClassRoom(incoming()) &&
+                       incoming().treasurerUid == existing().treasurerUid &&
+                       incoming().classCode == existing().classCode &&
+                       incoming().createdAt == existing().createdAt && (
+                         // Action 1: Owner updates class settings, QRIS, background, customCategories, memberUids, or Tim Bendahara co-treasurers
+                         (existing().treasurerUid == request.auth.uid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'treasurerName', 'coTreasurerUids', 'coTreasurers', 'merchantName', 'qrisImageBase64', 'monitorEnabled', 'reportBackground', 'customCategories', 'defaultFee', 'defaultWeeklyAmount', 'startWeekKey', 'currency', 'memberUids', 'updatedAt'])) ||
+                         // Action 2: Co-treasurer updates operational settings & categories (cannot alter owner, coTreasurerUids, or coTreasurers)
+                         ('coTreasurerUids' in existing() &&
+                          existing().coTreasurerUids is list &&
+                          request.auth.uid in existing().coTreasurerUids &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'merchantName', 'qrisImageBase64', 'monitorEnabled', 'reportBackground', 'customCategories', 'defaultFee', 'defaultWeeklyAmount', 'startWeekKey', 'currency', 'memberUids', 'updatedAt'])) ||
+                         // Action 3: Authenticated classmate joins the class by appending only their own UID
+                         (!(request.auth.uid in existing().memberUids) &&
+                          request.auth.uid in incoming().memberUids &&
+                          incoming().memberUids.hasAll(existing().memberUids) &&
+                          incoming().memberUids.size() == existing().memberUids.size() + 1 &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt']))
+                       );
+
+      allow delete: if isSignedIn() && isValidId(classId) && existing().treasurerUid == request.auth.uid;
+
+      match /periods/{periodId} {
+        allow get: if isValidId(classId) && isValidId(periodId) && (
+          (isSignedIn() && request.auth.uid in existing().memberUids) ||
+          isPublicMonitorEnabled(classId)
+        );
+        allow list: if (isSignedIn() && request.auth.uid in existing().memberUids) ||
+                       isPublicMonitorEnabled(classId);
+
+        allow create: if isSignedIn() &&
+                         isValidId(classId) &&
+                         isValidId(periodId) &&
+                         incoming().keys().hasAll(['title', 'type', 'targetAmount', 'dueDateLabel', 'status', 'treasurerUid', 'memberUids', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['title', 'type', 'scheme', 'startMonth', 'startYear', 'endMonth', 'endYear', 'monthKeys', 'monthLabels', 'targetAmount', 'dueDateLabel', 'status', 'treasurerUid', 'memberUids', 'createdAt', 'updatedAt']) &&
+                         isValidPeriod(incoming()) &&
+                         isClassTreasurerAfter(classId) &&
+                         incoming().treasurerUid == getAfter(/databases/$(database)/documents/classes/$(classId)).data.treasurerUid;
+
+        allow update: if isSignedIn() &&
+                         isValidId(classId) &&
+                         isValidId(periodId) &&
+                         isValidPeriod(incoming()) &&
+                         isClassTreasurer(classId) &&
+                         incoming().treasurerUid == existing().treasurerUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'type', 'scheme', 'startMonth', 'startYear', 'endMonth', 'endYear', 'monthKeys', 'monthLabels', 'targetAmount', 'dueDateLabel', 'status', 'memberUids', 'updatedAt']);
+
+        allow delete: if isSignedIn() && isValidId(classId) && isValidId(periodId) && isClassTreasurer(classId);
+      }
+
+      match /weekly_schedules/{weekKey} {
+        allow get: if isValidId(classId) && isValidId(weekKey) && (
+          (isSignedIn() && request.auth.uid in existing().memberUids) ||
+          isPublicMonitorEnabled(classId)
+        );
+        allow list: if (isSignedIn() && request.auth.uid in existing().memberUids) ||
+                       isPublicMonitorEnabled(classId);
+
+        allow create: if isSignedIn() &&
+                         isValidId(classId) &&
+                         isValidId(weekKey) &&
+                         incoming().keys().hasAll(['weekKey', 'weekIndex', 'label', 'amountDue', 'dueDate', 'status', 'treasurerUid', 'memberUids', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['weekKey', 'weekIndex', 'label', 'amountDue', 'dueDate', 'status', 'treasurerUid', 'memberUids', 'createdAt', 'updatedAt']) &&
+                         isValidWeeklySchedule(incoming(), weekKey) &&
+                         isClassTreasurer(classId) &&
+                         incoming().treasurerUid == get(/databases/$(database)/documents/classes/$(classId)).data.treasurerUid;
+
+        allow update: if isSignedIn() &&
+                         isValidId(classId) &&
+                         isValidId(weekKey) &&
+                         isValidWeeklySchedule(incoming(), weekKey) &&
+                         isClassTreasurer(classId) &&
+                         incoming().treasurerUid == existing().treasurerUid &&
+                         incoming().weekKey == existing().weekKey &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['weekIndex', 'label', 'amountDue', 'dueDate', 'status', 'memberUids', 'updatedAt']);
+
+        allow delete: if isSignedIn() && isValidId(classId) && isValidId(weekKey) && isClassTreasurer(classId);
+      }
+
+      match /members/{memberId} {
+        allow get: if isValidId(classId) && isValidId(memberId) && (
+          (isSignedIn() && request.auth.uid in existing().memberUids) ||
+          isPublicMonitorEnabled(classId)
+        );
+        allow list: if (isSignedIn() && request.auth.uid in existing().memberUids) ||
+                       isPublicMonitorEnabled(classId);
+
+        allow create: if isSignedIn() &&
+                         isValidId(classId) &&
+                         isValidId(memberId) &&
+                         incoming().keys().hasAll(['name', 'studentNumber', 'treasurerUid', 'memberUids', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['name', 'studentNumber', 'gender', 'email', 'nim', 'telegramUsername', 'joinedWeekKey', 'totalExpectedWeeks', 'paidWeeksCount', 'arrearsWeeksCount', 'arrearsAmount', 'lastSyncedAt', 'linkedUid', 'treasurerUid', 'memberUids', 'createdAt', 'updatedAt']) &&
+                         isValidMember(incoming()) &&
+                         isClassTreasurerAfter(classId) &&
+                         incoming().treasurerUid == getAfter(/databases/$(database)/documents/classes/$(classId)).data.treasurerUid;
+
+        allow update: if isSignedIn() &&
+                         isValidId(classId) &&
+                         isValidId(memberId) &&
+                         isValidMember(incoming()) &&
+                         isClassTreasurer(classId) &&
+                         incoming().treasurerUid == existing().treasurerUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'studentNumber', 'gender', 'email', 'nim', 'telegramUsername', 'joinedWeekKey', 'totalExpectedWeeks', 'paidWeeksCount', 'arrearsWeeksCount', 'arrearsAmount', 'lastSyncedAt', 'linkedUid', 'memberUids', 'updatedAt']);
+
+        allow delete: if isSignedIn() && isValidId(classId) && isValidId(memberId) && isClassTreasurer(classId);
+      }
+
+      match /payments/{paymentId} {
+        allow get: if isValidId(classId) && isValidId(paymentId) && (
+          (isSignedIn() && request.auth.uid in existing().memberUids) ||
+          isPublicMonitorEnabled(classId)
+        );
+        allow list: if (isSignedIn() && request.auth.uid in existing().memberUids) ||
+                       isPublicMonitorEnabled(classId);
+
+        allow create: if isSignedIn() &&
+                         isValidId(classId) &&
+                         isValidId(paymentId) &&
+                         isClassTreasurerAfter(classId) &&
+                         incoming().treasurerUid == getAfter(/databases/$(database)/documents/classes/$(classId)).data.treasurerUid && (
+                           (incoming().keys().hasAll(['periodId', 'memberId', 'memberName', 'targetAmount', 'paidAmount', 'status', 'method', 'paidAtLabel', 'treasurerUid', 'memberUids', 'createdAt', 'updatedAt']) &&
+                            incoming().keys().hasOnly(['periodId', 'memberId', 'memberName', 'monthKey', 'monthLabel', 'targetAmount', 'paidAmount', 'status', 'method', 'paidAtLabel', 'note', 'recordedByUid', 'rejectionReason', 'treasurerUid', 'memberUids', 'createdAt', 'updatedAt']) &&
+                            isValidPeriodPayment(incoming())) ||
+                           (incoming().keys().hasAll(['weekKey', 'memberId', 'amountPaid', 'method', 'status', 'treasurerUid', 'memberUids', 'createdAt', 'updatedAt']) &&
+                            incoming().keys().hasOnly(['weekKey', 'memberId', 'amountPaid', 'method', 'status', 'paidAt', 'verifiedBy', 'treasurerUid', 'memberUids', 'createdAt', 'updatedAt']) &&
+                            isValidWeeklyPayment(incoming()))
+                         );
+
+        allow update: if isValidId(classId) &&
+                         isValidId(paymentId) &&
+                         incoming().treasurerUid == existing().treasurerUid &&
+                         incoming().memberId == existing().memberId &&
+                         incoming().createdAt == existing().createdAt && (
+                           // Period-based payment updates (Treasurer/Co-Treasurer or member/web guest QRIS submission pending flag)
+                           ('periodId' in existing() &&
+                            isValidPeriodPayment(incoming()) &&
+                            incoming().periodId == existing().periodId && (
+                              (isClassTreasurer(classId) &&
+                               incoming().diff(existing()).affectedKeys().hasOnly(['memberName', 'monthKey', 'monthLabel', 'targetAmount', 'paidAmount', 'status', 'method', 'paidAtLabel', 'note', 'recordedByUid', 'rejectionReason', 'memberUids', 'updatedAt'])) ||
+                              (((isSignedIn() && request.auth.uid in existing().memberUids) || (!isSignedIn() && isPublicMonitorEnabled(classId))) &&
+                               existing().status in ['UNPAID', 'PAID'] &&
+                               existing().paidAmount < existing().targetAmount &&
+                               incoming().status == 'PENDING_VERIFICATION' &&
+                               incoming().paidAmount == existing().paidAmount &&
+                               incoming().method == existing().method &&
+                               incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+                            )) ||
+                           // Weekly-schedule payment updates (Treasurer/Co-Treasurer only)
+                           ('weekKey' in existing() &&
+                            isValidWeeklyPayment(incoming()) &&
+                            incoming().weekKey == existing().weekKey &&
+                            isClassTreasurer(classId) &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['amountPaid', 'method', 'status', 'paidAt', 'verifiedBy', 'memberUids', 'updatedAt']))
+                         );
+
+        allow delete: if isSignedIn() && isValidId(classId) && isValidId(paymentId) && isClassTreasurer(classId);
+      }
+
+      match /qrisSubmissions/{submissionId} {
+        allow get: if isSignedIn() && isValidId(classId) && isValidId(submissionId) &&
+                      (hasTreasurerAccessOnDoc(existing()) || existing().submittedByUid == request.auth.uid || isClassTreasurer(classId));
+        allow list: if isSignedIn() &&
+                       (hasTreasurerAccessOnDoc(existing()) || existing().submittedByUid == request.auth.uid);
+
+        allow create: if isValidId(classId) &&
+                         isValidId(submissionId) &&
+                         incoming().keys().hasAll(['periodId', 'memberId', 'memberName', 'submittedByUid', 'amount', 'proofImageBase64', 'status', 'treasurerUid', 'memberUids', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['periodId', 'memberId', 'memberName', 'submittedByUid', 'amount', 'note', 'proofImageBase64', 'status', 'rejectionReason', 'treasurerUid', 'coTreasurerUids', 'memberUids', 'createdAt', 'updatedAt']) &&
+                         incoming().status == 'PENDING' &&
+                         isValidQrisSubmission(incoming()) &&
+                         exists(/databases/$(database)/documents/classes/$(classId)/members/$(incoming().memberId)) &&
+                         exists(/databases/$(database)/documents/classes/$(classId)/periods/$(incoming().periodId)) &&
+                         incoming().treasurerUid == get(/databases/$(database)/documents/classes/$(classId)).data.treasurerUid &&
+                         incoming().memberUids == get(/databases/$(database)/documents/classes/$(classId)).data.memberUids && (
+                           (isSignedIn() &&
+                            incoming().submittedByUid == request.auth.uid &&
+                            request.auth.uid in get(/databases/$(database)/documents/classes/$(classId)).data.memberUids) ||
+                           (!isSignedIn() &&
+                            isPublicMonitorEnabled(classId) &&
+                            incoming().submittedByUid == 'web_guest')
+                         );
+
+        allow update: if isSignedIn() &&
+                         isValidId(classId) &&
+                         isValidId(submissionId) &&
+                         isValidQrisSubmission(incoming()) &&
+                         isClassTreasurer(classId) &&
+                         existing().status == 'PENDING' &&
+                         incoming().status in ['APPROVED', 'REJECTED'] &&
+                         incoming().treasurerUid == existing().treasurerUid &&
+                         incoming().submittedByUid == existing().submittedByUid &&
+                         incoming().periodId == existing().periodId &&
+                         incoming().memberId == existing().memberId &&
+                         incoming().amount == existing().amount &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'rejectionReason', 'updatedAt']);
+
+        allow delete: if false;
+      }
+
+      match /incomes/{incomeId} {
+        allow get: if isValidId(classId) && isValidId(incomeId) && (
+          (isSignedIn() && request.auth.uid in existing().memberUids) ||
+          isPublicMonitorEnabled(classId)
+        );
+        allow list: if (isSignedIn() && request.auth.uid in existing().memberUids) ||
+                       isPublicMonitorEnabled(classId);
+
+        allow create: if isSignedIn() &&
+                         isValidId(classId) &&
+                         isValidId(incomeId) &&
+                         incoming().keys().hasAll(['periodId', 'title', 'category', 'amount', 'dateLabel', 'recordedByUid', 'treasurerUid', 'memberUids', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['periodId', 'title', 'category', 'amount', 'dateLabel', 'note', 'receiptImageBase64', 'recordedByUid', 'treasurerUid', 'memberUids', 'createdAt', 'updatedAt']) &&
+                         incoming().recordedByUid == request.auth.uid &&
+                         isValidIncome(incoming()) &&
+                         isClassTreasurerAfter(classId) &&
+                         incoming().treasurerUid == getAfter(/databases/$(database)/documents/classes/$(classId)).data.treasurerUid;
+
+        allow update: if isSignedIn() &&
+                         isValidId(classId) &&
+                         isValidId(incomeId) &&
+                         isValidIncome(incoming()) &&
+                         isClassTreasurer(classId) &&
+                         incoming().treasurerUid == existing().treasurerUid &&
+                         incoming().recordedByUid == existing().recordedByUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['periodId', 'title', 'category', 'amount', 'dateLabel', 'note', 'receiptImageBase64', 'memberUids', 'updatedAt']);
+
+        allow delete: if isSignedIn() && isValidId(classId) && isValidId(incomeId) && isClassTreasurer(classId);
+      }
+
+      match /expenses/{expenseId} {
+        allow get: if isValidId(classId) && isValidId(expenseId) && (
+          (isSignedIn() && request.auth.uid in existing().memberUids) ||
+          isPublicMonitorEnabled(classId)
+        );
+        allow list: if (isSignedIn() && request.auth.uid in existing().memberUids) ||
+                       isPublicMonitorEnabled(classId);
+
+        allow create: if isSignedIn() &&
+                         isValidId(classId) &&
+                         isValidId(expenseId) &&
+                         incoming().keys().hasAll(['periodId', 'title', 'category', 'amount', 'dateLabel', 'recordedByUid', 'treasurerUid', 'memberUids', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['periodId', 'title', 'category', 'amount', 'dateLabel', 'note', 'receiptImageBase64', 'recordedByUid', 'treasurerUid', 'memberUids', 'createdAt', 'updatedAt']) &&
+                         incoming().recordedByUid == request.auth.uid &&
+                         isValidExpense(incoming()) &&
+                         isClassTreasurerAfter(classId) &&
+                         incoming().treasurerUid == getAfter(/databases/$(database)/documents/classes/$(classId)).data.treasurerUid;
+
+        allow update: if isSignedIn() &&
+                         isValidId(classId) &&
+                         isValidId(expenseId) &&
+                         isValidExpense(incoming()) &&
+                         isClassTreasurer(classId) &&
+                         incoming().treasurerUid == existing().treasurerUid &&
+                         incoming().recordedByUid == existing().recordedByUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['periodId', 'title', 'category', 'amount', 'dateLabel', 'note', 'receiptImageBase64', 'memberUids', 'updatedAt']);
+
+        allow delete: if isSignedIn() && isValidId(classId) && isValidId(expenseId) && isClassTreasurer(classId);
+      }
+
+      match /reminders/{reminderId} {
+        allow get: if isValidId(classId) && isValidId(reminderId) && (
+          (isSignedIn() && request.auth.uid in existing().memberUids) ||
+          isPublicMonitorEnabled(classId)
+        );
+        allow list: if (isSignedIn() && request.auth.uid in existing().memberUids) ||
+                       isPublicMonitorEnabled(classId);
+
+        allow create: if isSignedIn() &&
+                         isValidId(classId) &&
+                         isValidId(reminderId) &&
+                         incoming().keys().hasAll(['title', 'message', 'periodTitle', 'recipientMemberIds', 'recipientCount', 'channel', 'sentByUid', 'sentByName', 'treasurerUid', 'memberUids', 'createdAt']) &&
+                         incoming().keys().hasOnly(['title', 'message', 'periodId', 'periodTitle', 'reportUrl', 'recipientMemberIds', 'recipientCount', 'channel', 'sentByUid', 'sentByName', 'treasurerUid', 'memberUids', 'createdAt']) &&
+                         incoming().sentByUid == request.auth.uid &&
+                         isValidReminder(incoming()) &&
+                         isClassTreasurerAfter(classId) &&
+                         incoming().treasurerUid == getAfter(/databases/$(database)/documents/classes/$(classId)).data.treasurerUid;
+
+        allow update: if isSignedIn() &&
+                         isValidId(classId) &&
+                         isValidId(reminderId) &&
+                         isClassTreasurer(classId) &&
+                         isValidReminder(incoming()) &&
+                         incoming().treasurerUid == existing().treasurerUid &&
+                         incoming().sentByUid == existing().sentByUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['memberUids']);
+
+        allow delete: if isSignedIn() && isValidId(classId) && isValidId(reminderId) && isClassTreasurer(classId);
+      }
+    }
+  }
+}

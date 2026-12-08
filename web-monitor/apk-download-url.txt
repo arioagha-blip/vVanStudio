@@ -1,0 +1,4 @@
+# Opsional: Tempel tautan unduhan langsung KasKU.apk (mis. GitHub Releases atau Google Drive direct link)
+# agar tombol Download APK di Firebase Spark gratis langsung aktif.
+# Contoh:
+# https://github.com/username/kasku/releases/download/v1.0/KasKU.apk

@@ -1,0 +1,21 @@
+{
+  "name": "kasku-functions",
+  "version": "1.0.0",
+  "description": "KasKU Cloud Functions & Firestore TypeScript module for automated member arrears calculation and weekly payment matrix generation.",
+  "main": "lib/index.js",
+  "engines": {
+    "node": "22"
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "npm run build && node --test lib/arrears.test.js"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.0.1",
+    "firebase-functions": "^6.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.2"
+  }
+}
