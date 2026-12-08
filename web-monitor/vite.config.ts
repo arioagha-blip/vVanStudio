@@ -63,16 +63,40 @@ function kaskuVersionStampPlugin(version: string): Plugin {
       const targetApk = resolve(downloadsDir, 'KasKU.apk');
       const isSparkHosting = process.env.SPARK_HOSTING === '1';
       const externalApkUrl = readExternalApkUrl();
-      const apkCandidates = [
-        resolve(__dirname, '../.build-outputs/app-debug.apk'),
-        resolve(__dirname, '../app/build/outputs/apk/release/app-release.apk'),
-        resolve(__dirname, '../app/build/outputs/apk/debug/app-debug.apk'),
-        resolve(__dirname, 'public/downloads/KasKU.apk'),
-      ]
-        .filter((candidate) => existsSync(candidate))
-        .map((candidate) => ({ path: candidate, mtimeMs: statSync(candidate).mtimeMs }))
-        .sort((a, b) => b.mtimeMs - a.mtimeMs);
-      const sourceApk = apkCandidates[0]?.path;
+
+      const releaseGradleApk = resolve(__dirname, '../app/build/outputs/apk/release/app-release.apk');
+      const publicApk = resolve(__dirname, 'public/downloads/KasKU.apk');
+      const releaseMarkerPath = resolve(__dirname, 'public/downloads/release-marker.json');
+      let publicIsRelease = false;
+      if (existsSync(releaseMarkerPath)) {
+        try {
+          const marker = JSON.parse(readFileSync(releaseMarkerPath, 'utf8')) as { buildType?: string };
+          publicIsRelease = marker.buildType === 'release';
+        } catch {
+          publicIsRelease = false;
+        }
+      }
+
+      let sourceApk: string | undefined;
+      let buildType: 'release' | 'debug' = 'debug';
+      if (existsSync(releaseGradleApk)) {
+        sourceApk = releaseGradleApk;
+        buildType = 'release';
+      } else if (existsSync(publicApk) && publicIsRelease) {
+        sourceApk = publicApk;
+        buildType = 'release';
+      } else {
+        const debugCandidates = [
+          resolve(__dirname, '../.build-outputs/app-debug.apk'),
+          resolve(__dirname, '../app/build/outputs/apk/debug/app-debug.apk'),
+          publicApk,
+        ]
+          .filter((candidate) => existsSync(candidate))
+          .map((candidate) => ({ path: candidate, mtimeMs: statSync(candidate).mtimeMs }))
+          .sort((a, b) => b.mtimeMs - a.mtimeMs);
+        sourceApk = debugCandidates[0]?.path;
+        buildType = 'debug';
+      }
 
       let sizeBytes = 0;
       let sizeLabel = '';
@@ -107,6 +131,7 @@ function kaskuVersionStampPlugin(version: string): Plugin {
           : '',
         isExternalUrl: hasExternalUrl,
         hostingRestriction: !hasExternalUrl && isSparkHosting ? 'firebase-spark' : '',
+        buildType,
         sizeBytes,
         sizeLabel,
         sha256,
@@ -120,6 +145,18 @@ function kaskuVersionStampPlugin(version: string): Plugin {
         JSON.stringify(apkMeta, null, 2),
         'utf8'
       );
+
+      // Ensure direct sub-route entrypoints exist even if host ignores rewrite rules
+      const builtIndexPath = resolve(distDir, 'index.html');
+      if (existsSync(builtIndexPath)) {
+        const builtIndexHtml = readFileSync(builtIndexPath, 'utf8');
+        for (const subRoute of ['privasi', 'privacy-policy', 'download', 'unduh']) {
+          const subDir = resolve(distDir, subRoute);
+          mkdirSync(subDir, { recursive: true });
+          writeFileSync(resolve(subDir, 'index.html'), builtIndexHtml, 'utf8');
+        }
+        writeFileSync(resolve(distDir, '404.html'), builtIndexHtml, 'utf8');
+      }
     },
   };
 }

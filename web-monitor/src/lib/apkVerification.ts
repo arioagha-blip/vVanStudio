@@ -14,6 +14,7 @@ export interface ApkDownloadMeta {
   downloadUrl: string;
   isExternalUrl?: boolean;
   hostingRestriction?: string;
+  buildType?: 'release' | 'debug';
   sizeBytes: number;
   sizeLabel: string;
   sha256?: string;

@@ -704,6 +704,18 @@ export function DownloadPage({
             {apkMeta.sizeLabel}
           </span>
         )}
+        {apkMeta?.buildType === 'release' && (
+          <span
+            className={`inline-flex items-center gap-1 rounded-full px-3 py-1 ${
+              isPrimaryHero
+                ? 'bg-emerald-300/30 text-white'
+                : 'bg-emerald-100 text-emerald-900'
+            }`}
+          >
+            <ShieldCheck className="h-3 w-3" />
+            Release Signed
+          </span>
+        )}
         {expectedSha256 && (
           <span
             className={`inline-flex items-center gap-1 rounded-full px-3 py-1 ${
