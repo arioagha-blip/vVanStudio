@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import {
+  AlertTriangle,
   Download,
+  ExternalLink,
   FileText,
   Laptop,
   LogIn,
@@ -8,6 +10,7 @@ import {
   ShieldCheck,
   Smartphone,
   Sparkles,
+  X,
 } from 'lucide-react';
 import { normalizeClassCode } from '../lib/formatters';
 import { THEME_PALETTES, type ThemeId } from '../types/kasku';
@@ -15,6 +18,8 @@ import { THEME_PALETTES, type ThemeId } from '../types/kasku';
 interface LandingPageProps {
   themeId: ThemeId;
   signingIn: boolean;
+  authError?: string | null;
+  onDismissAuthError?: () => void;
   onGoogleSignIn: () => void;
   onOpenTreasurerDemo: () => void;
   onOpenClassCode: (code: string) => void;
@@ -29,6 +34,8 @@ interface LandingPageProps {
 export function LandingPage({
   themeId,
   signingIn,
+  authError,
+  onDismissAuthError,
   onGoogleSignIn,
   onOpenTreasurerDemo,
   onOpenClassCode,
@@ -105,6 +112,55 @@ export function LandingPage({
             Demo Bendahara (6 Halaman)
           </button>
         </div>
+
+        {authError && (
+          <div
+            role="alert"
+            className="relative mt-4 rounded-2xl border border-rose-200/90 bg-rose-50/95 p-4 text-left text-rose-950 shadow-lg backdrop-blur-md"
+          >
+            <div className="flex items-start gap-2.5">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+              <div className="min-w-0 flex-1 space-y-2">
+                <p className="text-xs font-extrabold text-rose-900">
+                  Login Google belum berhasil
+                </p>
+                <p className="text-xs leading-relaxed break-words text-rose-800">
+                  {authError}
+                </p>
+                <div className="flex flex-wrap gap-2 pt-0.5">
+                  <a
+                    href="https://console.cloud.google.com/apis/credentials?project=gen-lang-client-0505445186"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 rounded-lg bg-rose-700 px-2.5 py-1.5 text-[11px] font-bold text-white transition hover:bg-rose-800"
+                  >
+                    Cek API Key (Google Cloud)
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                  <a
+                    href="https://console.firebase.google.com/project/gen-lang-client-0505445186/authentication/settings"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 rounded-lg border border-rose-300 bg-white px-2.5 py-1.5 text-[11px] font-bold text-rose-800 transition hover:bg-rose-100"
+                  >
+                    Authorized Domains
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                </div>
+              </div>
+              {onDismissAuthError && (
+                <button
+                  type="button"
+                  onClick={onDismissAuthError}
+                  aria-label="Tutup pesan error login"
+                  className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-rose-600 transition hover:bg-rose-200/70"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+          </div>
+        )}
       </section>
 
       {/* Public Report & Class Code Lookup */}

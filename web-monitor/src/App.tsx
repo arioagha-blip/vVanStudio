@@ -96,6 +96,7 @@ export function App() {
   const [themeId, setThemeId] = useState<ThemeId>(initial.theme);
   const [user, setUser] = useState<User | null>(null);
   const [signingIn, setSigningIn] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
   const [toast, setToast] = useState<{ message: string; isError: boolean } | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
@@ -110,6 +111,7 @@ export function App() {
       if (cancelled) return;
       setUser(nextUser);
       if (nextUser) {
+        setAuthError(null);
         syncUserProfileAndEmailLookup(nextUser);
         setRoute((prev) =>
           prev.kind === 'landing' ? { kind: 'portal', isDemo: false } : prev
@@ -172,14 +174,18 @@ export function App() {
 
   const handleGoogleSignIn = async () => {
     setSigningIn(true);
+    setAuthError(null);
     try {
       const signedUser = await signInWithGoogleWeb();
       if (signedUser) {
+        setAuthError(null);
         setRoute({ kind: 'portal', isDemo: false });
         showToast(`Selamat datang, ${signedUser.displayName || 'Bendahara'}!`);
       }
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Gagal masuk dengan Google.', true);
+      const msg = err instanceof Error ? err.message : 'Gagal masuk dengan Google.';
+      setAuthError(msg);
+      showToast(msg, true);
     } finally {
       setSigningIn(false);
     }
@@ -275,10 +281,34 @@ export function App() {
         />
 
         <main className="pb-12">
+          {route.kind !== 'landing' && authError && (
+            <div className="no-print mx-auto max-w-2xl px-4 pt-4 sm:px-6">
+              <div
+                role="alert"
+                className="flex items-start justify-between gap-3 rounded-2xl border border-rose-300 bg-rose-50/95 px-4 py-3 text-xs text-rose-900 shadow-sm"
+              >
+                <p className="leading-relaxed break-words">
+                  <strong className="font-extrabold">Login Google gagal: </strong>
+                  {authError}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setAuthError(null)}
+                  aria-label="Tutup pesan error login"
+                  className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-rose-600 hover:bg-rose-200/60"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          )}
+
           {route.kind === 'landing' && (
             <LandingPage
               themeId={themeId}
               signingIn={signingIn}
+              authError={authError}
+              onDismissAuthError={() => setAuthError(null)}
               onGoogleSignIn={handleGoogleSignIn}
               onOpenTreasurerDemo={() => setRoute({ kind: 'portal', isDemo: true })}
               onOpenClassCode={(code) => navigateToMonitor(code, false)}
@@ -445,9 +475,9 @@ export function App() {
       {toast && (
         <div
           role="status"
-          className={`no-print fixed bottom-20 left-1/2 z-50 -translate-x-1/2 rounded-full border px-5 py-2.5 text-xs font-bold text-white shadow-xl backdrop-blur-xl sm:bottom-6 ${
+          className={`no-print fixed bottom-20 left-1/2 z-50 w-fit max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-2xl border px-4 py-2.5 text-center text-xs font-bold text-white shadow-xl backdrop-blur-xl sm:bottom-6 sm:max-w-md ${
             toast.isError
-              ? 'border-rose-400/40 bg-rose-700/90'
+              ? 'border-rose-400/40 bg-rose-700/95'
               : 'border-white/20 bg-slate-900/85'
           }`}
         >

@@ -162,17 +162,13 @@ export function getStoredLocalFirebaseConfig(): FirebaseOptions | null {
   return null;
 }
 
-export async function resolveFirebaseConfig(): Promise<FirebaseOptions | null> {
-  try {
-    const res = await fetch('/__/firebase/init.json', { cache: 'no-store' });
-    if (res.ok) {
-      const json: unknown = await res.json();
-      if (isValidFirebaseConfig(json)) return json;
-    }
-  } catch {
-    // Running on external static host or local Vite server
-  }
+function isFirebaseHostedOrigin(): boolean {
+  if (typeof window === 'undefined') return false;
+  const host = window.location.hostname.toLowerCase();
+  return host.endsWith('.web.app') || host.endsWith('.firebaseapp.com');
+}
 
+export function resolveFirebaseConfigSync(): FirebaseOptions | null {
   const windowConfig = withDefaultFirebaseMeta(window.KASKU_FIREBASE_CONFIG);
   if (windowConfig) {
     return windowConfig;
@@ -191,11 +187,28 @@ export async function resolveFirebaseConfig(): Promise<FirebaseOptions | null> {
   return withDefaultFirebaseMeta(__KASKU_DEFAULT_FIREBASE_CONFIG__);
 }
 
+export async function resolveFirebaseConfig(): Promise<FirebaseOptions | null> {
+  if (isFirebaseHostedOrigin()) {
+    try {
+      const res = await fetch('/__/firebase/init.json', { cache: 'no-store' });
+      if (res.ok) {
+        const json: unknown = await res.json();
+        if (isValidFirebaseConfig(json)) return json;
+      }
+    } catch {
+      // Fall back below
+    }
+  }
+
+  return resolveFirebaseConfigSync();
+}
+
 function resetCachedFirebaseInstances(): void {
   const prevApp = cachedApp;
   cachedApp = null;
   cachedDb = null;
   cachedAuth = null;
+  redirectCheckDone = false;
   if (prevApp) {
     void deleteApp(prevApp).catch(() => undefined);
   }
@@ -214,6 +227,15 @@ export function clearLocalFirebaseConfig(): void {
 let cachedApp: FirebaseApp | null = null;
 let cachedDb: Firestore | null = null;
 let cachedAuth: Auth | null = null;
+let redirectCheckDone = false;
+
+function ensureFirebaseAppSync(): FirebaseApp | null {
+  if (cachedApp) return cachedApp;
+  const config = resolveFirebaseConfigSync();
+  if (!config) return null;
+  cachedApp = getApps().length > 0 ? getApps()[0] : initializeApp(config);
+  return cachedApp;
+}
 
 async function ensureFirebaseApp(): Promise<FirebaseApp | null> {
   if (cachedApp) return cachedApp;
@@ -232,15 +254,27 @@ export async function getKasFirestore(): Promise<Firestore | null> {
 }
 
 export async function getKasAuth(): Promise<Auth | null> {
+  if (!cachedAuth) {
+    const app = await ensureFirebaseApp();
+    if (!app) return null;
+    cachedAuth = getAuth(app);
+  }
+  if (!redirectCheckDone) {
+    redirectCheckDone = true;
+    try {
+      await getRedirectResult(cachedAuth);
+    } catch {
+      // Ignore empty redirect state
+    }
+  }
+  return cachedAuth;
+}
+
+function getKasAuthSync(): Auth | null {
   if (cachedAuth) return cachedAuth;
-  const app = await ensureFirebaseApp();
+  const app = ensureFirebaseAppSync();
   if (!app) return null;
   cachedAuth = getAuth(app);
-  try {
-    await getRedirectResult(cachedAuth);
-  } catch {
-    // Ignore empty redirect state
-  }
   return cachedAuth;
 }
 
@@ -253,8 +287,45 @@ export async function subscribeAuthState(cb: (user: User | null) => void): Promi
   return onAuthStateChanged(auth, cb);
 }
 
+export function formatFirebaseAuthError(err: unknown): string {
+  const code =
+    typeof err === 'object' && err !== null && 'code' in err
+      ? String((err as { code?: unknown }).code)
+      : '';
+  const rawMessage = err instanceof Error ? err.message : String(err || '');
+  const host = typeof window !== 'undefined' ? window.location.hostname : 'domain ini';
+
+  if (code === 'auth/unauthorized-domain') {
+    return `Domain "${host}" belum masuk di Authorized domains Firebase. Buka Firebase Console -> Authentication -> Settings -> Authorized domains -> Add domain -> masukkan "${host}". (${code})`;
+  }
+  if (code === 'auth/operation-not-allowed') {
+    return `Provider Google belum disimpan aktif di Firebase Authentication. Buka Sign-in method -> Google -> aktifkan, pilih Project support email, lalu klik Save. (${code})`;
+  }
+  if (
+    code.includes('requests-from-referer') ||
+    rawMessage.includes('HTTP_REFERER_BLOCKED') ||
+    rawMessage.includes('requests-from-referer')
+  ) {
+    return `API Key Firebase saat ini dibatasi oleh Google Cloud Console sehingga menolak website "${host}". Buka Google Cloud Console -> APIs & Services -> Credentials -> klik API Key -> ubah Application restrictions ke None (atau izinkan https://${host}/*), lalu klik Save. (${code || 'referer-blocked'})`;
+  }
+  if (code === 'auth/invalid-api-key' || code === 'auth/api-key-not-valid') {
+    return `API Key Firebase tidak valid untuk website ini. Periksa Google Cloud Console -> Credentials untuk project gen-lang-client-0505445186. (${code})`;
+  }
+  if (code === 'auth/popup-blocked') {
+    return `Browser memblokir jendela login Google (pop-up). Izinkan pop-up untuk situs "${host}" di pengaturan browser Anda lalu coba klik Masuk lagi. (${code})`;
+  }
+  if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+    return 'Jendela login Google ditutup sebelum selesai.';
+  }
+  if (code === 'auth/network-request-failed') {
+    return `Gagal terhubung ke server Google/Firebase. Periksa koneksi internet Anda lalu coba lagi. (${code})`;
+  }
+  return rawMessage ? `${rawMessage}${code ? ` (${code})` : ''}` : 'Gagal masuk dengan Google.';
+}
+
 export async function signInWithGoogleWeb(): Promise<User | null> {
-  const auth = await getKasAuth();
+  // Resolve Auth synchronously whenever possible so browsers preserve the user-gesture popup allowance
+  const auth = getKasAuthSync() ?? (await getKasAuth());
   if (!auth) {
     throw new Error('Konfigurasi Firebase Web belum tersedia.');
   }
@@ -269,33 +340,11 @@ export async function signInWithGoogleWeb(): Promise<User | null> {
       typeof err === 'object' && err !== null && 'code' in err
         ? String((err as { code?: unknown }).code)
         : '';
-    if (
-      code === 'auth/popup-blocked' ||
-      code === 'auth/operation-not-supported-in-this-environment'
-    ) {
+    if (code === 'auth/operation-not-supported-in-this-environment') {
       await signInWithRedirect(auth, provider);
       return null;
     }
-    if (code === 'auth/unauthorized-domain') {
-      const host = typeof window !== 'undefined' ? window.location.hostname : 'domain ini';
-      throw new Error(
-        `Domain "${host}" belum diizinkan di Firebase. Buka Firebase Console -> Authentication -> Settings -> Authorized domains -> Add domain, lalu masukkan "${host}".`
-      );
-    }
-    if (code === 'auth/operation-not-allowed') {
-      throw new Error(
-        'Login Google belum aktif di Firebase Console -> Authentication -> Sign-in method -> aktifkan Google.'
-      );
-    }
-    if (code === 'auth/invalid-api-key' || code === 'auth/api-key-not-valid') {
-      throw new Error(
-        'API Key Firebase tidak valid untuk website ini. Periksa pembatasan HTTP referrer key di Google Cloud Console.'
-      );
-    }
-    if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
-      throw new Error('Login Google dibatalkan.');
-    }
-    throw err;
+    throw new Error(formatFirebaseAuthError(err));
   }
 }
 
