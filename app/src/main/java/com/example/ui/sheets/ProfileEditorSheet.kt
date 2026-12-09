@@ -160,7 +160,7 @@ fun ProfileEditorSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = GlassSheetBackground
+        containerColor = themePalette.sheetSurface
     ) {
         Column(
             modifier = Modifier
@@ -293,9 +293,9 @@ fun ProfileEditorSheet(
 
             // Account email & User ID info card
             Surface(
-                color = GlassSurfaceSubtle,
-                shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, GlassBorderLight),
+                color = themePalette.cardSurface,
+                shape = RoundedCornerShape(themePalette.smallCornerRadius),
+                border = BorderStroke(1.dp, themePalette.cardBorder),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(

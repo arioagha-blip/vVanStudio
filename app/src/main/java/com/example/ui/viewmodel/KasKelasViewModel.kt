@@ -38,7 +38,13 @@ import com.example.data.model.SharedReportTransactionSummary
 import com.example.data.model.SubmissionStatus
 import com.example.data.model.TreasurySummary
 import com.example.data.preferences.ThemePreferencesRepository
+import com.example.ui.theme.DashboardAppearance
+import com.example.ui.theme.DashboardCornerStyle
+import com.example.ui.theme.DashboardHeroStyle
+import com.example.ui.theme.DashboardLayoutStyle
+import com.example.ui.theme.DashboardSignaturePreset
 import com.example.ui.theme.DashboardThemePreset
+import com.example.ui.theme.DashboardTypographyStyle
 import com.example.util.ExportUtils
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
@@ -85,12 +91,12 @@ data class KasUiState(
     val showQrisAuditLog: Boolean = false,
     val summaryScopeAllPeriods: Boolean = true,
     val isMutating: Boolean = false,
+    val dashboardAppearance: DashboardAppearance = DashboardAppearance(),
     val dashboardTheme: DashboardThemePreset = DashboardThemePreset.ZAMRUD,
     val unlockedThemeIds: Set<String> = DashboardThemePreset.defaultUnlockedIds(),
     val webMonitorBaseUrl: String = ExportUtils.DEFAULT_WEB_MONITOR_URL
 ) {
-    fun isThemeUnlocked(preset: DashboardThemePreset): Boolean =
-        !preset.isPremium || preset.id in unlockedThemeIds
+    fun isThemeUnlocked(preset: DashboardThemePreset): Boolean = true
 
     val isMonitorOnly: Boolean
         get() = isMonitorLinkMode || (appMode == AppMode.FIREBASE_LIVE && workspace.classRoom != null && !isTreasurer)
@@ -446,13 +452,13 @@ class KasKelasViewModel(
     private val _showQrisAuditLog = MutableStateFlow(false)
     private val _summaryScopeAll = MutableStateFlow(true)
     private val _isMutating = MutableStateFlow(false)
-    private val _fallbackThemePreset = MutableStateFlow(DashboardThemePreset.ZAMRUD)
+    private val _fallbackAppearance = MutableStateFlow(DashboardAppearance())
     private val _fallbackUnlockedThemeIds = MutableStateFlow(DashboardThemePreset.defaultUnlockedIds())
     private val _fallbackWebMonitorUrl = MutableStateFlow(ExportUtils.DEFAULT_WEB_MONITOR_URL)
     private val _fallbackProfilePhoto = MutableStateFlow<String?>(null)
     private val _fallbackProfileName = MutableStateFlow(currentUserName)
-    private val activeThemeFlow: Flow<DashboardThemePreset> =
-        themePreferencesRepository?.selectedThemePreset ?: _fallbackThemePreset
+    private val activeAppearanceFlow: Flow<DashboardAppearance> =
+        themePreferencesRepository?.dashboardAppearance ?: _fallbackAppearance
     private val unlockedThemeIdsFlow: Flow<Set<String>> =
         themePreferencesRepository?.unlockedThemeIds ?: _fallbackUnlockedThemeIds
     private val activeWebMonitorUrlFlow: Flow<String> =
@@ -476,12 +482,12 @@ class KasKelasViewModel(
         val resolvedPhoto = remote.second ?: localPhoto
         resolvedName to resolvedPhoto
     }
-    private val displayPrefsFlow: Flow<Quad<DashboardThemePreset, Set<String>, String, Pair<String?, String?>>> = combine(
-        activeThemeFlow,
+    private val displayPrefsFlow: Flow<Quad<DashboardAppearance, Set<String>, String, Pair<String?, String?>>> = combine(
+        activeAppearanceFlow,
         unlockedThemeIdsFlow,
         activeWebMonitorUrlFlow,
         activeProfileFlow
-    ) { theme, unlockedIds, webUrl, profile -> Quad(theme, unlockedIds, webUrl, profile) }
+    ) { appearance, unlockedIds, webUrl, profile -> Quad(appearance, unlockedIds, webUrl, profile) }
 
     init {
         if (currentUserId != null && firestoreRepository != null) {
@@ -656,7 +662,8 @@ class KasKelasViewModel(
         isOnlineFlow,
         displayPrefsFlow
     ) { demoWs, remoteState, prefs, online, displayQuad ->
-        val themePreset = displayQuad.a
+        val appearance = displayQuad.a
+        val themePreset = appearance.colorPreset
         val unlockedIds = displayQuad.b
         val webMonitorUrl = displayQuad.c
         val resolvedUserName = displayQuad.d.first ?: currentUserName
@@ -688,6 +695,7 @@ class KasKelasViewModel(
                 showQrisAuditLog = prefs.showQrisAuditLog,
                 summaryScopeAllPeriods = prefs.scopeAll,
                 isMutating = prefs.isMutating,
+                dashboardAppearance = appearance,
                 dashboardTheme = themePreset,
                 unlockedThemeIds = unlockedIds,
                 webMonitorBaseUrl = webMonitorUrl
@@ -713,6 +721,7 @@ class KasKelasViewModel(
                     showQrisAuditLog = prefs.showQrisAuditLog,
                     summaryScopeAllPeriods = prefs.scopeAll,
                     isMutating = prefs.isMutating,
+                    dashboardAppearance = appearance,
                     dashboardTheme = themePreset,
                     unlockedThemeIds = unlockedIds,
                     webMonitorBaseUrl = webMonitorUrl
@@ -737,6 +746,7 @@ class KasKelasViewModel(
                     showQrisAuditLog = prefs.showQrisAuditLog,
                     summaryScopeAllPeriods = prefs.scopeAll,
                     isMutating = prefs.isMutating,
+                    dashboardAppearance = appearance,
                     dashboardTheme = themePreset,
                     unlockedThemeIds = unlockedIds,
                     webMonitorBaseUrl = webMonitorUrl
@@ -769,6 +779,7 @@ class KasKelasViewModel(
                         showQrisAuditLog = prefs.showQrisAuditLog,
                         summaryScopeAllPeriods = prefs.scopeAll,
                         isMutating = prefs.isMutating,
+                        dashboardAppearance = appearance,
                         dashboardTheme = themePreset,
                         unlockedThemeIds = unlockedIds,
                         webMonitorBaseUrl = webMonitorUrl
@@ -873,29 +884,66 @@ class KasKelasViewModel(
         _summaryScopeAll.value = allPeriods
     }
 
-    fun selectDashboardTheme(preset: DashboardThemePreset) {
-        if (!uiState.value.isThemeUnlocked(preset)) {
-            emitSnackbar("Tonton 1 iklan singkat untuk membuka tema ${preset.displayName}.")
-            return
-        }
-        _fallbackThemePreset.value = preset
+    fun updateDashboardAppearance(next: DashboardAppearance, toastMessage: String? = null) {
+        _fallbackAppearance.value = next
         if (themePreferencesRepository != null) {
             viewModelScope.launch {
-                themePreferencesRepository.setThemePreset(preset)
+                themePreferencesRepository.setAppearance(next)
             }
         }
-        emitSnackbar("Tema warna dashboard: ${preset.displayName}")
+        if (!toastMessage.isNullOrBlank()) {
+            emitSnackbar(toastMessage)
+        }
+    }
+
+    fun applySignaturePreset(signature: DashboardSignaturePreset) {
+        updateDashboardAppearance(signature.appearance, "Tema ${signature.displayName} diterapkan!")
+    }
+
+    fun setDashboardLayoutStyle(style: DashboardLayoutStyle) {
+        updateDashboardAppearance(
+            uiState.value.dashboardAppearance.copy(layoutStyle = style),
+            "Tata letak: ${style.displayName}"
+        )
+    }
+
+    fun setDashboardHeroStyle(heroStyle: DashboardHeroStyle) {
+        updateDashboardAppearance(
+            uiState.value.dashboardAppearance.copy(heroStyle = heroStyle),
+            "Hero saldo: ${heroStyle.displayName}"
+        )
+    }
+
+    fun setDashboardTypographyStyle(typographyStyle: DashboardTypographyStyle) {
+        updateDashboardAppearance(
+            uiState.value.dashboardAppearance.copy(typographyStyle = typographyStyle),
+            "Tipografi: ${typographyStyle.displayName}"
+        )
+    }
+
+    fun setDashboardCornerStyle(cornerStyle: DashboardCornerStyle) {
+        updateDashboardAppearance(
+            uiState.value.dashboardAppearance.copy(cornerStyle = cornerStyle),
+            "Gaya sudut: ${cornerStyle.displayName}"
+        )
+    }
+
+    fun setDashboardDarkMode(isDark: Boolean) {
+        updateDashboardAppearance(
+            uiState.value.dashboardAppearance.copy(isDarkMode = isDark),
+            if (isDark) "Mode Gelap Pro aktif" else "Mode Terang Bersih aktif"
+        )
+    }
+
+    fun selectDashboardTheme(preset: DashboardThemePreset) {
+        updateDashboardAppearance(
+            uiState.value.dashboardAppearance.copy(colorPreset = preset),
+            "Warna aksen: ${preset.displayName}"
+        )
     }
 
     fun unlockAndSelectDashboardTheme(preset: DashboardThemePreset) {
-        _fallbackUnlockedThemeIds.value = _fallbackUnlockedThemeIds.value + preset.id
-        _fallbackThemePreset.value = preset
-        if (themePreferencesRepository != null) {
-            viewModelScope.launch {
-                themePreferencesRepository.unlockThemePreset(preset)
-            }
-        }
-        emitSnackbar("Tema premium ${preset.displayName} berhasil dibuka!")
+        selectDashboardTheme(preset)
     }
 
     fun updateWebMonitorBaseUrl(rawUrl: String) {

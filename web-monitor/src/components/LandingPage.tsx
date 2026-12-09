@@ -1,27 +1,18 @@
 import { useState, type FormEvent } from 'react';
 import {
-  AlertTriangle,
   Download,
-  ExternalLink,
   FileText,
   Laptop,
-  LogIn,
   QrCode,
   ShieldCheck,
   Smartphone,
   Sparkles,
-  X,
 } from 'lucide-react';
 import { normalizeClassCode } from '../lib/formatters';
 import { THEME_PALETTES, type ThemeId } from '../types/kasku';
 
 interface LandingPageProps {
   themeId: ThemeId;
-  signingIn: boolean;
-  authError?: string | null;
-  onDismissAuthError?: () => void;
-  onGoogleSignIn: () => void;
-  onOpenTreasurerDemo: () => void;
   onOpenClassCode: (code: string) => void;
   onOpenReportId: (shareId: string) => void;
   onOpenDemoReport: () => void;
@@ -33,11 +24,6 @@ interface LandingPageProps {
 
 export function LandingPage({
   themeId,
-  signingIn,
-  authError,
-  onDismissAuthError,
-  onGoogleSignIn,
-  onOpenTreasurerDemo,
   onOpenClassCode,
   onOpenReportId,
   onOpenDemoReport,
@@ -73,7 +59,7 @@ export function LandingPage({
 
   return (
     <div className="mx-auto max-w-2xl space-y-6 px-4 py-6 sm:px-6">
-      {/* Main Glass Hero */}
+      {/* Main Glass Hero — Download App & Privacy Focus */}
       <section
         className={`glass-hero relative overflow-hidden rounded-3xl bg-gradient-to-br ${palette.heroGradient} p-6 text-white backdrop-blur-xl sm:p-8`}
       >
@@ -83,87 +69,37 @@ export function LandingPage({
         />
         <span className="glass-hero-tile relative inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold">
           <ShieldCheck className="h-3.5 w-3.5" />
-          iOS • Android • Windows • Mac
+          Android APK • Laporan Publik • Tanpa Login
         </span>
         <h1 className="relative mt-4 text-2xl font-extrabold tracking-tight sm:text-3xl">
-          Kelola Kas Kelas &amp; Bayar QRIS Real-Time di Semua Perangkat
+          Unduh Aplikasi KasKU &amp; Pantau Laporan Kas Kelas Secara Transparan
         </h1>
         <p className="relative mt-2.5 text-sm leading-relaxed text-white/90">
-          Bendahara dapat masuk dengan Google untuk mengelola siswa, tagihan bulanan, catat pemasukan/pengeluaran, dan ekspor PDF/Excel — atau buka tautan laporan publik tanpa login.
+          Kelola kas kelas, atur tema dashboard pro di aplikasi Android KasKU, atau periksa laporan publik serta kode kelas langsung di website tanpa perlu login Google.
         </p>
 
         <div className="relative mt-5 flex flex-col gap-2.5 sm:flex-row">
           <button
             type="button"
-            disabled={signingIn}
-            onClick={onGoogleSignIn}
-            className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-white px-5 text-sm font-extrabold text-emerald-900 shadow-lg transition hover:bg-emerald-50 disabled:opacity-60"
+            onClick={onOpenDownload}
+            className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-white px-5 text-sm font-extrabold text-emerald-900 shadow-lg transition hover:bg-emerald-50"
           >
-            <LogIn className="h-4 w-4" />
-            {signingIn ? 'Menghubungkan Google...' : 'Masuk Bendahara (Google)'}
+            <Download className="h-4 w-4" />
+            Unduh Aplikasi KasKU
           </button>
 
           <button
             type="button"
-            onClick={onOpenTreasurerDemo}
+            onClick={onOpenPrivacy}
             className="glass-hero-tile inline-flex h-12 items-center justify-center gap-2 rounded-2xl px-4 text-xs font-bold text-white transition hover:bg-white/25"
           >
-            <Sparkles className="h-4 w-4" />
-            Demo Bendahara (6 Halaman)
+            <ShieldCheck className="h-4 w-4" />
+            Kebijakan Privasi
           </button>
         </div>
-
-        {authError && (
-          <div
-            role="alert"
-            className="relative mt-4 rounded-2xl border border-rose-200/90 bg-rose-50/95 p-4 text-left text-rose-950 shadow-lg backdrop-blur-md"
-          >
-            <div className="flex items-start gap-2.5">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
-              <div className="min-w-0 flex-1 space-y-2">
-                <p className="text-xs font-extrabold text-rose-900">
-                  Login Google belum berhasil
-                </p>
-                <p className="text-xs leading-relaxed break-words text-rose-800">
-                  {authError}
-                </p>
-                <div className="flex flex-wrap gap-2 pt-0.5">
-                  <a
-                    href="https://console.cloud.google.com/apis/credentials?project=gen-lang-client-0505445186"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 rounded-lg bg-rose-700 px-2.5 py-1.5 text-[11px] font-bold text-white transition hover:bg-rose-800"
-                  >
-                    Cek API Key (Google Cloud)
-                    <ExternalLink className="h-3 w-3" />
-                  </a>
-                  <a
-                    href="https://console.firebase.google.com/project/gen-lang-client-0505445186/authentication/settings"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 rounded-lg border border-rose-300 bg-white px-2.5 py-1.5 text-[11px] font-bold text-rose-800 transition hover:bg-rose-100"
-                  >
-                    Authorized Domains
-                    <ExternalLink className="h-3 w-3" />
-                  </a>
-                </div>
-              </div>
-              {onDismissAuthError && (
-                <button
-                  type="button"
-                  onClick={onDismissAuthError}
-                  aria-label="Tutup pesan error login"
-                  className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-rose-600 transition hover:bg-rose-200/70"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              )}
-            </div>
-          </div>
-        )}
       </section>
 
-      {/* Public Report & Class Code Lookup */}
+      {/* Public Report & Class Code Lookup (No Login) */}
       <section className="glass-card rounded-3xl p-5 sm:p-6">
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
@@ -218,10 +154,10 @@ export function LandingPage({
           </span>
           <div>
             <p className="text-sm font-extrabold text-slate-900">
-              Pasang KasKU di iPhone, Mac, Windows &amp; Android
+              Pasang KasKU di Android, iPhone, Mac &amp; Windows
             </p>
             <p className="mt-0.5 text-xs text-slate-600">
-              Mendukung mode layar penuh (PWA) dengan sinkronisasi cloud otomatis.
+              Tersedia file APK Android rilis resmi &amp; mode aplikasi web layar penuh.
             </p>
           </div>
         </div>
@@ -232,7 +168,7 @@ export function LandingPage({
             className={`inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-white/25 px-4 text-xs font-bold text-white shadow-sm ${palette.buttonBg}`}
           >
             <Download className="h-4 w-4" />
-            Unduh Aplikasi
+            Halaman Unduh
           </button>
           <button
             type="button"
@@ -240,7 +176,7 @@ export function LandingPage({
             className="glass-pill inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl px-4 text-xs font-bold text-emerald-800"
           >
             <Laptop className="h-4 w-4" />
-            Cara Pasang
+            Panduan PWA
           </button>
         </div>
       </section>

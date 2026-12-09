@@ -243,8 +243,8 @@ fun AuthScreen(
 
                 if (!authError.isNullOrBlank()) {
                     Surface(
-                        color = RoseUnpaidContainer,
-                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.errorContainer,
+                        shape = RoundedCornerShape(themePalette.smallCornerRadius),
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("auth_error_banner")
@@ -257,13 +257,13 @@ fun AuthScreen(
                             Icon(
                                 imageVector = Icons.Rounded.ErrorOutline,
                                 contentDescription = null,
-                                tint = RoseUnpaid,
+                                tint = MaterialTheme.colorScheme.error,
                                 modifier = Modifier.size(20.dp)
                             )
                             Text(
                                 text = authError,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = RoseOnUnpaidContainer
+                                color = MaterialTheme.colorScheme.onErrorContainer
                             )
                         }
                     }

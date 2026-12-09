@@ -518,7 +518,7 @@ fun CreateBillSheet(
 
             if (selectedScheme == com.example.data.model.PeriodScheme.BULANAN) {
                 Surface(
-                    color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.7f),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
                     shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
                     modifier = Modifier.fillMaxWidth()
@@ -814,7 +814,7 @@ fun BillReminderSheet(
             )
 
             Surface(
-                color = Color.White.copy(alpha = 0.78f),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
                 shape = RoundedCornerShape(14.dp),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
                 modifier = Modifier.fillMaxWidth()
@@ -1040,7 +1040,7 @@ fun ClassSelectorBottomSheet(
 
         if (classes.isEmpty()) {
             Surface(
-                color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.72f),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -1061,7 +1061,7 @@ fun ClassSelectorBottomSheet(
                             onDismiss()
                         },
                         color = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
-                        else androidx.compose.ui.graphics.Color.White.copy(alpha = 0.78f),
+                        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
                         shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
                         border = BorderStroke(
                             1.dp,

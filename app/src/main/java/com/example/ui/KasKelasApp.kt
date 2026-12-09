@@ -102,7 +102,6 @@ import androidx.credentials.CredentialManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ads.AdMobBannerBar
 import com.example.ads.AdMobManager
-import com.example.ads.PremiumThemeUnlockDialog
 import com.example.data.firebase.onGoogleSignInClicked
 import com.example.data.firebase.signOutGoogle
 import com.example.data.model.AppMode
@@ -142,10 +141,7 @@ import com.example.ui.sheets.TimBendaharaSheet
 import com.example.ui.theme.AmberOnPendingContainer
 import com.example.ui.theme.AmberPending
 import com.example.ui.theme.AmberPendingContainer
-import com.example.ui.theme.DashboardThemePreset
-import com.example.ui.theme.EmeraldMintContainer
-import com.example.ui.theme.EmeraldPrimary
-import com.example.ui.theme.GlassSurfaceElevated
+import com.example.ui.theme.LocalDashboardTheme
 import com.example.ui.viewmodel.KasKelasViewModel
 import com.example.util.ExportUtils
 import com.example.util.ReminderNotificationHelper
@@ -210,7 +206,6 @@ fun KasKelasApp(
     var showJoinLiveClassDialog by remember { mutableStateOf(false) }
     var showGuideDialog by remember { mutableStateOf(false) }
     var showThemePickerSheet by remember { mutableStateOf(false) }
-    var unlockThemeTarget by remember { mutableStateOf<DashboardThemePreset?>(null) }
     var showOverflowMenu by remember { mutableStateOf(false) }
     var showClassSelectorSheet by remember { mutableStateOf(false) }
     var cashflowSheetIsIncome by remember { mutableStateOf<Boolean?>(null) }
@@ -266,6 +261,8 @@ fun KasKelasApp(
         )
     }
 
+    val themePalette = LocalDashboardTheme.current
+
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val useRail = maxWidth >= 600.dp
 
@@ -277,7 +274,7 @@ fun KasKelasApp(
                 topBar = {
                     TopAppBar(
                         colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = GlassSurfaceElevated,
+                            containerColor = themePalette.chromeSurface,
                             titleContentColor = MaterialTheme.colorScheme.onSurface
                         ),
                         title = {
@@ -415,7 +412,7 @@ fun KasKelasApp(
                                         displayName = state.currentUserName ?: userEmail,
                                         photoBase64 = state.currentUserPhotoBase64,
                                         size = 34.dp,
-                                        borderColor = EmeraldPrimary.copy(alpha = 0.4f)
+                                        borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
                                     )
                                 }
                             }
@@ -426,7 +423,7 @@ fun KasKelasApp(
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Palette,
-                                    contentDescription = "Pilih warna tema dashboard",
+                                    contentDescription = "Buka Studio Tema Dashboard",
                                     tint = MaterialTheme.colorScheme.primary
                                 )
                             }
@@ -453,7 +450,7 @@ fun KasKelasApp(
                                         )
                                     }
                                     DropdownMenuItem(
-                                        text = { Text("Ganti Warna Dashboard (${state.dashboardTheme.displayName})") },
+                                        text = { Text("Studio Tema (${state.dashboardAppearance.layoutStyle.displayName})") },
                                         leadingIcon = {
                                             Icon(
                                                 Icons.Rounded.Palette,
@@ -626,7 +623,7 @@ fun KasKelasApp(
                                 adState = adState
                             )
                             NavigationBar(
-                                containerColor = GlassSurfaceElevated,
+                                containerColor = themePalette.chromeSurface,
                                 windowInsets = WindowInsets.navigationBars
                             ) {
                                 visibleTabs.forEach { tab ->
@@ -658,7 +655,7 @@ fun KasKelasApp(
                 ) {
                     if (useRail) {
                         NavigationRail(
-                            containerColor = GlassSurfaceElevated,
+                            containerColor = themePalette.chromeSurface,
                             modifier = Modifier.fillMaxHeight()
                         ) {
                             Spacer(Modifier.height(12.dp))
@@ -819,7 +816,9 @@ fun KasKelasApp(
                                                     onSelectPeriod = viewModel::selectPeriod,
                                                     onToggleSummaryScope = viewModel::setSummaryScopeAll,
                                                     onSelectThemePreset = viewModel::selectDashboardTheme,
-                                                    onRequestUnlockTheme = { preset -> unlockThemeTarget = preset },
+                                                    onRequestUnlockTheme = viewModel::selectDashboardTheme,
+                                                    onApplySignaturePreset = viewModel::applySignaturePreset,
+                                                    onToggleDarkMode = viewModel::setDashboardDarkMode,
                                                     onOpenThemePicker = { showThemePickerSheet = true },
                                                     onUpdateWebMonitorUrl = viewModel::updateWebMonitorBaseUrl,
                                                     onOpenCreatePeriod = { showCreatePeriodDialog = true },
@@ -1178,34 +1177,11 @@ fun KasKelasApp(
             selectedPreset = state.dashboardTheme,
             unlockedThemeIds = state.unlockedThemeIds,
             onSelectPreset = viewModel::selectDashboardTheme,
-            onRequestUnlockPreset = { preset -> unlockThemeTarget = preset },
+            onRequestUnlockPreset = viewModel::selectDashboardTheme,
+            appearance = state.dashboardAppearance,
+            onUpdateAppearance = { next -> viewModel.updateDashboardAppearance(next) },
+            onApplySignature = viewModel::applySignaturePreset,
             onDismiss = { showThemePickerSheet = false }
-        )
-    }
-
-    val pendingUnlockTheme = unlockThemeTarget
-    if (pendingUnlockTheme != null) {
-        PremiumThemeUnlockDialog(
-            preset = pendingUnlockTheme,
-            isLoadingAd = adState.isRewardedAdLoading,
-            onWatchAdClick = {
-                val activity = context.findActivity()
-                if (activity == null) {
-                    viewModel.emitSnackbar("Aktivitas layar tidak tersedia untuk menampilkan iklan.")
-                } else {
-                    AdMobManager.showRewardedAd(
-                        activity = activity,
-                        onRewardEarned = {
-                            viewModel.unlockAndSelectDashboardTheme(pendingUnlockTheme)
-                            unlockThemeTarget = null
-                        },
-                        onUnavailable = { msg ->
-                            viewModel.emitSnackbar(msg)
-                        }
-                    )
-                }
-            },
-            onDismiss = { unlockThemeTarget = null }
         )
     }
 

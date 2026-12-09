@@ -128,9 +128,9 @@ fun QuickTutorialDialog(
             contentAlignment = Alignment.Center
         ) {
             Surface(
-                color = GlassSheetBackground,
+                color = themePalette.sheetSurface,
                 shape = RoundedCornerShape(28.dp),
-                border = BorderStroke(1.5.dp, GlassBorderLight),
+                border = BorderStroke(1.5.dp, themePalette.cardBorder),
                 shadowElevation = 18.dp,
                 modifier = Modifier
                     .fillMaxWidth()

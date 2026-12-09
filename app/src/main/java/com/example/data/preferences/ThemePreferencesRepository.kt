@@ -10,7 +10,12 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.ui.theme.DashboardAppearance
+import com.example.ui.theme.DashboardCornerStyle
+import com.example.ui.theme.DashboardHeroStyle
+import com.example.ui.theme.DashboardLayoutStyle
 import com.example.ui.theme.DashboardThemePreset
+import com.example.ui.theme.DashboardTypographyStyle
 import com.example.util.ExportUtils
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -22,6 +27,11 @@ private val Context.themeDataStore: DataStore<Preferences> by preferencesDataSto
 class ThemePreferencesRepository(private val context: Context) {
 
     private val presetKey = stringPreferencesKey("dashboard_theme_preset")
+    private val layoutStyleKey = stringPreferencesKey("dashboard_layout_style")
+    private val heroStyleKey = stringPreferencesKey("dashboard_hero_style")
+    private val typographyStyleKey = stringPreferencesKey("dashboard_typography_style")
+    private val cornerStyleKey = stringPreferencesKey("dashboard_corner_style")
+    private val darkModeKey = booleanPreferencesKey("dashboard_dark_mode")
     private val unlockedThemesKey = stringSetPreferencesKey("unlocked_dashboard_theme_ids")
     private val webMonitorBaseUrlKey = stringPreferencesKey("web_monitor_base_url")
     private val lastRewardedAdAtKey = longPreferencesKey("last_rewarded_ad_ms")
@@ -39,14 +49,23 @@ class ThemePreferencesRepository(private val context: Context) {
             }
         }
 
-    val selectedThemePreset: Flow<DashboardThemePreset> = safePrefsFlow
+    val dashboardAppearance: Flow<DashboardAppearance> = safePrefsFlow
         .map { prefs ->
-            DashboardThemePreset.fromId(prefs[presetKey])
+            DashboardAppearance(
+                colorPreset = DashboardThemePreset.fromId(prefs[presetKey]),
+                layoutStyle = DashboardLayoutStyle.fromId(prefs[layoutStyleKey]),
+                heroStyle = DashboardHeroStyle.fromId(prefs[heroStyleKey]),
+                typographyStyle = DashboardTypographyStyle.fromId(prefs[typographyStyleKey]),
+                cornerStyle = DashboardCornerStyle.fromId(prefs[cornerStyleKey]),
+                isDarkMode = prefs[darkModeKey] ?: true
+            )
         }
 
+    val selectedThemePreset: Flow<DashboardThemePreset> = dashboardAppearance.map { it.colorPreset }
+
     val unlockedThemeIds: Flow<Set<String>> = safePrefsFlow
-        .map { prefs ->
-            DashboardThemePreset.defaultUnlockedIds() + (prefs[unlockedThemesKey] ?: emptySet())
+        .map {
+            DashboardThemePreset.defaultUnlockedIds()
         }
 
     val webMonitorBaseUrl: Flow<String> = safePrefsFlow
@@ -98,6 +117,17 @@ class ThemePreferencesRepository(private val context: Context) {
         }
     }
 
+    suspend fun setAppearance(appearance: DashboardAppearance) {
+        context.themeDataStore.edit { prefs ->
+            prefs[presetKey] = appearance.colorPreset.id
+            prefs[layoutStyleKey] = appearance.layoutStyle.id
+            prefs[heroStyleKey] = appearance.heroStyle.id
+            prefs[typographyStyleKey] = appearance.typographyStyle.id
+            prefs[cornerStyleKey] = appearance.cornerStyle.id
+            prefs[darkModeKey] = appearance.isDarkMode
+        }
+    }
+
     suspend fun setThemePreset(preset: DashboardThemePreset) {
         context.themeDataStore.edit { prefs ->
             prefs[presetKey] = preset.id
@@ -109,7 +139,6 @@ class ThemePreferencesRepository(private val context: Context) {
             val current = prefs[unlockedThemesKey] ?: emptySet()
             prefs[unlockedThemesKey] = current + preset.id
             prefs[presetKey] = preset.id
-            prefs[lastRewardedAdAtKey] = System.currentTimeMillis()
         }
     }
 

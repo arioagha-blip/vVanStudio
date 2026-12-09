@@ -211,7 +211,7 @@ fun TimBendaharaSheet(
 
                             // Owner row
                             Surface(
-                                color = EmeraldMintContainer.copy(alpha = 0.5f),
+                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.48f),
                                 shape = RoundedCornerShape(14.dp),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
@@ -262,7 +262,7 @@ fun TimBendaharaSheet(
                             } else {
                                 coList.forEach { co ->
                                     Surface(
-                                        color = Color.White.copy(alpha = 0.6f),
+                                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
                                         shape = RoundedCornerShape(14.dp),
                                         modifier = Modifier.fillMaxWidth().testTag("co_treasurer_row_${co.uid}")
                                     ) {

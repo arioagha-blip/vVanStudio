@@ -1,31 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
-import type { User } from 'firebase/auth';
 import { RefreshCw, X } from 'lucide-react';
 import { DownloadPage } from './components/DownloadPage';
+import { InstallPwaModal } from './components/InstallPwaModal';
 import { LandingPage } from './components/LandingPage';
 import { LiveMonitorPage } from './components/LiveMonitorPage';
 import { PrivacyPolicyPage } from './components/PrivacyPolicyPage';
 import { PublicReportPage } from './components/PublicReportPage';
 import { TopBar } from './components/TopBar';
-import { TreasurerPortal } from './components/TreasurerPortal';
-import { InstallPwaModal } from './components/TreasurerSheets';
-import {
-  signInWithGoogleWeb,
-  signOutWeb,
-  subscribeAuthState,
-  syncUserProfileAndEmailLookup,
-} from './lib/firebase';
 import { normalizeClassCode } from './lib/formatters';
 import {
   APP_BUILD_VERSION,
   forceRefreshApp,
   subscribeToAppUpdates,
 } from './lib/pwaUpdater';
-import { THEME_PALETTES, type PortalPageId, type ThemeId } from './types/kasku';
+import { THEME_PALETTES, type ThemeId } from './types/kasku';
 
 type ActiveRoute =
   | { kind: 'landing' }
-  | { kind: 'portal'; isDemo: boolean; initialPage?: PortalPageId }
   | { kind: 'report'; shareId: string }
   | { kind: 'monitor'; classCode: string; isDemo: boolean }
   | { kind: 'privacy' }
@@ -69,15 +60,7 @@ function parseInitialRoute(): { route: ActiveRoute; theme: ThemeId } {
     return { route: { kind: 'report', shareId: reportParam.trim() }, theme };
   }
 
-  const portalParam = (params.get('portal') || '').toLowerCase();
   const demoParam = (params.get('demo') || '').toLowerCase();
-  if (demoParam === 'treasurer') {
-    return { route: { kind: 'portal', isDemo: true, initialPage: 'dashboard' }, theme };
-  }
-  if (portalParam === 'transaksi') {
-    return { route: { kind: 'portal', isDemo: false, initialPage: 'transaksi' }, theme };
-  }
-
   const isDemo = demoParam === '1';
   const kode = normalizeClassCode(params.get('kode') || params.get('code') || '');
   if (isDemo || kode.length >= 4) {
@@ -94,9 +77,6 @@ export function App() {
   const initial = parseInitialRoute();
   const [route, setRoute] = useState<ActiveRoute>(initial.route);
   const [themeId, setThemeId] = useState<ThemeId>(initial.theme);
-  const [user, setUser] = useState<User | null>(null);
-  const [signingIn, setSigningIn] = useState(false);
-  const [authError, setAuthError] = useState<string | null>(null);
   const [toast, setToast] = useState<{ message: string; isError: boolean } | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
@@ -105,26 +85,6 @@ export function App() {
   const [updatingApp, setUpdatingApp] = useState(false);
 
   useEffect(() => {
-    let cancelled = false;
-    let unsubAuth: (() => void) | null = null;
-    subscribeAuthState((nextUser) => {
-      if (cancelled) return;
-      setUser(nextUser);
-      if (nextUser) {
-        setAuthError(null);
-        syncUserProfileAndEmailLookup(nextUser);
-        setRoute((prev) =>
-          prev.kind === 'landing' ? { kind: 'portal', isDemo: false } : prev
-        );
-      }
-    }).then((fn) => {
-      if (cancelled) {
-        fn();
-      } else {
-        unsubAuth = fn;
-      }
-    });
-
     const handlePopState = () => {
       const next = parseInitialRoute();
       setRoute(next.route);
@@ -141,11 +101,9 @@ export function App() {
       setAvailableUpdateVersion(remoteVersion);
     });
     return () => {
-      cancelled = true;
       window.removeEventListener('popstate', handlePopState);
       window.removeEventListener('beforeinstallprompt', handleBeforeInstall);
       unsubscribeUpdates();
-      unsubAuth?.();
     };
   }, []);
 
@@ -157,7 +115,7 @@ export function App() {
     } else if (route.kind === 'report') {
       document.title = 'Laporan Kas Publik • KasKU';
     } else {
-      document.title = 'KasKU • Portal Kas Kelas & Komunitas Lintas OS';
+      document.title = 'KasKU • Unduh Aplikasi, Privasi & Laporan Publik';
     }
   }, [route.kind]);
 
@@ -170,31 +128,6 @@ export function App() {
       setToast(null);
       toastTimerRef.current = null;
     }, isError ? 6500 : 3600);
-  };
-
-  const handleGoogleSignIn = async () => {
-    setSigningIn(true);
-    setAuthError(null);
-    try {
-      const signedUser = await signInWithGoogleWeb();
-      if (signedUser) {
-        setAuthError(null);
-        setRoute({ kind: 'portal', isDemo: false });
-        showToast(`Selamat datang, ${signedUser.displayName || 'Bendahara'}!`);
-      }
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Gagal masuk dengan Google.';
-      setAuthError(msg);
-      showToast(msg, true);
-    } finally {
-      setSigningIn(false);
-    }
-  };
-
-  const handleSignOut = async () => {
-    await signOutWeb();
-    setRoute({ kind: 'landing' });
-    showToast('Berhasil keluar dari akun Google.');
   };
 
   const handleTriggerNativeInstall = async () => {
@@ -263,9 +196,8 @@ export function App() {
           onSelectTheme={setThemeId}
           showHomeButton={route.kind !== 'landing'}
           onGoHome={navigateHome}
-          userDisplayName={user?.displayName || user?.email || null}
-          onGoogleSignIn={handleGoogleSignIn}
-          onSignOut={handleSignOut}
+          onOpenDownload={navigateToDownload}
+          onOpenPrivacy={() => navigateToPrivacy('/privasi')}
           onOpenInstallGuide={() => setShowInstallModal(true)}
           subtitle={
             route.kind === 'download'
@@ -274,43 +206,14 @@ export function App() {
               ? 'Kebijakan Privasi & Keamanan Data KasKU'
               : route.kind === 'report'
               ? 'Laporan Keuangan Publik & Pembayaran QRIS'
-              : route.kind === 'portal'
-              ? 'Portal Bendahara KasKU Lintas Perangkat'
-              : 'Kas kelas & komunitas lintas OS (iOS, Android, Windows, Mac)'
+              : 'Unduh Aplikasi, Kebijakan Privasi & Laporan Publik'
           }
         />
 
         <main className="pb-12">
-          {route.kind !== 'landing' && authError && (
-            <div className="no-print mx-auto max-w-2xl px-4 pt-4 sm:px-6">
-              <div
-                role="alert"
-                className="flex items-start justify-between gap-3 rounded-2xl border border-rose-300 bg-rose-50/95 px-4 py-3 text-xs text-rose-900 shadow-sm"
-              >
-                <p className="leading-relaxed break-words">
-                  <strong className="font-extrabold">Login Google gagal: </strong>
-                  {authError}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setAuthError(null)}
-                  aria-label="Tutup pesan error login"
-                  className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-rose-600 hover:bg-rose-200/60"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-            </div>
-          )}
-
           {route.kind === 'landing' && (
             <LandingPage
               themeId={themeId}
-              signingIn={signingIn}
-              authError={authError}
-              onDismissAuthError={() => setAuthError(null)}
-              onGoogleSignIn={handleGoogleSignIn}
-              onOpenTreasurerDemo={() => setRoute({ kind: 'portal', isDemo: true })}
               onOpenClassCode={(code) => navigateToMonitor(code, false)}
               onOpenReportId={(shareId) => navigateToReport(shareId)}
               onOpenDemoReport={() => navigateToReport('demo')}
@@ -318,20 +221,6 @@ export function App() {
               onOpenDownload={navigateToDownload}
               onOpenInstallGuide={() => setShowInstallModal(true)}
               onOpenPrivacy={() => navigateToPrivacy('/privasi')}
-            />
-          )}
-
-          {route.kind === 'portal' && (
-            <TreasurerPortal
-              user={user}
-              isDemo={route.isDemo || !user}
-              themeId={themeId}
-              initialPage={route.initialPage}
-              onGoogleSignIn={handleGoogleSignIn}
-              onSignOut={handleSignOut}
-              onOpenPublicReport={(sid) => navigateToReport(sid)}
-              onExitDemo={navigateHome}
-              onToast={showToast}
             />
           )}
 
@@ -378,7 +267,7 @@ export function App() {
 
         <footer className="no-print space-y-1.5 pb-8 text-center text-xs font-medium text-slate-500">
           <p>
-            KasKU • Aplikasi Kas Kelas &amp; Komunitas Lintas OS (Android, iOS, Windows, macOS)
+            KasKU • Aplikasi Kas Kelas &amp; Komunitas Transparan
           </p>
           <p className="flex flex-wrap items-center justify-center gap-3 text-[11px]">
             <a

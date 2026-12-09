@@ -1,4 +1,4 @@
-import { ArrowLeft, Download, LogIn, LogOut } from 'lucide-react';
+import { ArrowLeft, Download, ShieldCheck } from 'lucide-react';
 import { THEME_PALETTES, type ThemeId } from '../types/kasku';
 
 interface TopBarProps {
@@ -7,9 +7,8 @@ interface TopBarProps {
   subtitle?: string;
   showHomeButton?: boolean;
   onGoHome?: () => void;
-  userDisplayName?: string | null;
-  onGoogleSignIn?: () => void;
-  onSignOut?: () => void;
+  onOpenDownload?: () => void;
+  onOpenPrivacy?: () => void;
   onOpenInstallGuide?: () => void;
   showInstallAction?: boolean;
 }
@@ -17,12 +16,11 @@ interface TopBarProps {
 export function TopBar({
   themeId,
   onSelectTheme,
-  subtitle = 'Kas kelas & komunitas lintas OS (iOS, Android, Windows, Mac)',
+  subtitle = 'Unduh KasKU Android, Kebijakan Privasi & Cek Laporan Publik',
   showHomeButton = false,
   onGoHome,
-  userDisplayName,
-  onGoogleSignIn,
-  onSignOut,
+  onOpenDownload,
+  onOpenPrivacy,
   onOpenInstallGuide,
   showInstallAction = true,
 }: TopBarProps) {
@@ -44,7 +42,7 @@ export function TopBar({
               <span
                 className={`rounded-full border border-white/70 px-2.5 py-0.5 text-[11px] font-bold backdrop-blur-sm ${palette.badgeBg} ${palette.badgeText}`}
               >
-                PWA Lintas OS
+                Portal Resmi
               </span>
             </div>
             <p className="truncate text-xs text-slate-600">{subtitle}</p>
@@ -76,39 +74,39 @@ export function TopBar({
             })}
           </div>
 
-          {showInstallAction && onOpenInstallGuide && (
+          {onOpenPrivacy && (
             <button
               type="button"
-              onClick={onOpenInstallGuide}
-              className="glass-pill inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-bold text-emerald-800"
-              title="Pasang Aplikasi KasKU"
+              onClick={onOpenPrivacy}
+              className="glass-pill inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-bold text-slate-700"
+              title="Kebijakan Privasi KasKU"
             >
-              <Download className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Pasang App</span>
+              <ShieldCheck className="h-3.5 w-3.5 text-emerald-700" />
+              <span className="hidden sm:inline">Privasi</span>
             </button>
           )}
 
-          {userDisplayName ? (
-            onSignOut && (
-              <button
-                type="button"
-                onClick={onSignOut}
-                title={`Keluar (${userDisplayName})`}
-                className="glass-pill inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-bold text-slate-700"
-              >
-                <span className="hidden max-w-24 truncate sm:inline">{userDisplayName}</span>
-                <LogOut className="h-3.5 w-3.5 text-rose-600" />
-              </button>
-            )
+          {onOpenDownload ? (
+            <button
+              type="button"
+              onClick={onOpenDownload}
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-emerald-700 px-3 text-xs font-bold text-white shadow-xs hover:bg-emerald-800"
+              title="Unduh Aplikasi KasKU"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Unduh App</span>
+            </button>
           ) : (
-            onGoogleSignIn && (
+            showInstallAction &&
+            onOpenInstallGuide && (
               <button
                 type="button"
-                onClick={onGoogleSignIn}
-                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-emerald-700 px-3 text-xs font-bold text-white shadow-xs hover:bg-emerald-800"
+                onClick={onOpenInstallGuide}
+                className="glass-pill inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-bold text-emerald-800"
+                title="Pasang Aplikasi KasKU"
               >
-                <LogIn className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Masuk</span>
+                <Download className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Pasang App</span>
               </button>
             )
           )}

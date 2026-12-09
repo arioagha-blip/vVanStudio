@@ -32,7 +32,7 @@ import com.example.ui.KasKelasApp
 import com.example.ui.screens.AuthScreen
 import com.example.ui.sheets.FirebaseGuideDialog
 import com.example.ui.sheets.QuickTutorialDialog
-import com.example.ui.theme.DashboardThemePreset
+import com.example.ui.theme.DashboardAppearance
 import com.example.ui.theme.KasKelasTheme
 import com.example.ui.viewmodel.KasKelasViewModel
 import com.example.util.ExportUtils
@@ -56,10 +56,10 @@ class MainActivity : ComponentActivity() {
         AdMobManager.gatherConsentAndInitialize(this)
         setContent {
             val themePrefs = remember(applicationContext) { ThemePreferencesRepository(applicationContext) }
-            val activeThemePreset by themePrefs.selectedThemePreset.collectAsStateWithLifecycle(
-                initialValue = DashboardThemePreset.ZAMRUD
+            val activeAppearance by themePrefs.dashboardAppearance.collectAsStateWithLifecycle(
+                initialValue = DashboardAppearance()
             )
-            KasKelasTheme(themePreset = activeThemePreset) {
+            KasKelasTheme(appearance = activeAppearance) {
                 val pendingCode by monitorClassCode.collectAsStateWithLifecycle()
                 AppNavigation(
                     monitorClassCode = pendingCode,
