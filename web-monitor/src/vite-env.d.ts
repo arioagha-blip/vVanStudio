@@ -15,3 +15,11 @@ interface ImportMeta {
 }
 
 declare const __APP_BUILD_VERSION__: string;
+declare const __KASKU_DEFAULT_FIREBASE_CONFIG__: {
+  readonly apiKey?: string;
+  readonly authDomain?: string;
+  readonly projectId?: string;
+  readonly storageBucket?: string;
+  readonly messagingSenderId?: string;
+  readonly appId?: string;
+};

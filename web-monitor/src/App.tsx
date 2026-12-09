@@ -10,7 +10,6 @@ import { TopBar } from './components/TopBar';
 import { TreasurerPortal } from './components/TreasurerPortal';
 import { InstallPwaModal } from './components/TreasurerSheets';
 import {
-  resolveFirebaseConfig,
   signInWithGoogleWeb,
   signOutWeb,
   subscribeAuthState,
@@ -95,9 +94,6 @@ export function App() {
   const initial = parseInitialRoute();
   const [route, setRoute] = useState<ActiveRoute>(initial.route);
   const [themeId, setThemeId] = useState<ThemeId>(initial.theme);
-  const [hasFirebaseConfig, setHasFirebaseConfig] = useState(true);
-  const [firebaseConfigVersion, setFirebaseConfigVersion] = useState(0);
-  const [openConfigNonce, setOpenConfigNonce] = useState(0);
   const [user, setUser] = useState<User | null>(null);
   const [signingIn, setSigningIn] = useState(false);
   const [toast, setToast] = useState<{ message: string; isError: boolean } | null>(null);
@@ -106,37 +102,6 @@ export function App() {
   const [showInstallModal, setShowInstallModal] = useState(false);
   const [availableUpdateVersion, setAvailableUpdateVersion] = useState<string | null>(null);
   const [updatingApp, setUpdatingApp] = useState(false);
-
-  const checkFirebaseConfig = async () => {
-    const cfg = await resolveFirebaseConfig();
-    setHasFirebaseConfig(Boolean(cfg));
-    setFirebaseConfigVersion((v) => v + 1);
-  };
-
-  useEffect(() => {
-    checkFirebaseConfig();
-
-    const handlePopState = () => {
-      const next = parseInitialRoute();
-      setRoute(next.route);
-      setThemeId(next.theme);
-    };
-    const handleBeforeInstall = (e: Event) => {
-      e.preventDefault();
-      setInstallPrompt(e as BeforeInstallPromptEvent);
-    };
-
-    window.addEventListener('popstate', handlePopState);
-    window.addEventListener('beforeinstallprompt', handleBeforeInstall);
-    const unsubscribeUpdates = subscribeToAppUpdates((remoteVersion) => {
-      setAvailableUpdateVersion(remoteVersion);
-    });
-    return () => {
-      window.removeEventListener('popstate', handlePopState);
-      window.removeEventListener('beforeinstallprompt', handleBeforeInstall);
-      unsubscribeUpdates();
-    };
-  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -157,11 +122,30 @@ export function App() {
         unsubAuth = fn;
       }
     });
+
+    const handlePopState = () => {
+      const next = parseInitialRoute();
+      setRoute(next.route);
+      setThemeId(next.theme);
+    };
+    const handleBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      setInstallPrompt(e as BeforeInstallPromptEvent);
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    window.addEventListener('beforeinstallprompt', handleBeforeInstall);
+    const unsubscribeUpdates = subscribeToAppUpdates((remoteVersion) => {
+      setAvailableUpdateVersion(remoteVersion);
+    });
     return () => {
       cancelled = true;
+      window.removeEventListener('popstate', handlePopState);
+      window.removeEventListener('beforeinstallprompt', handleBeforeInstall);
+      unsubscribeUpdates();
       unsubAuth?.();
     };
-  }, [firebaseConfigVersion]);
+  }, []);
 
   useEffect(() => {
     if (route.kind === 'download') {
@@ -187,18 +171,6 @@ export function App() {
   };
 
   const handleGoogleSignIn = async () => {
-    const cfg = await resolveFirebaseConfig();
-    if (!cfg) {
-      setHasFirebaseConfig(false);
-      setRoute({ kind: 'landing' });
-      setOpenConfigNonce((n) => n + 1);
-      showToast(
-        'Hubungkan Firebase Web 1x terlebih dahulu pada panel kuning di bawah agar Login Google aktif.',
-        true
-      );
-      return;
-    }
-
     setSigningIn(true);
     try {
       const signedUser = await signInWithGoogleWeb();
@@ -306,8 +278,6 @@ export function App() {
           {route.kind === 'landing' && (
             <LandingPage
               themeId={themeId}
-              hasFirebaseConfig={hasFirebaseConfig}
-              openConfigNonce={openConfigNonce}
               signingIn={signingIn}
               onGoogleSignIn={handleGoogleSignIn}
               onOpenTreasurerDemo={() => setRoute({ kind: 'portal', isDemo: true })}
@@ -318,8 +288,6 @@ export function App() {
               onOpenDownload={navigateToDownload}
               onOpenInstallGuide={() => setShowInstallModal(true)}
               onOpenPrivacy={() => navigateToPrivacy('/privasi')}
-              onConfigUpdated={checkFirebaseConfig}
-              onToast={showToast}
             />
           )}
 

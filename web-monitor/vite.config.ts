@@ -20,6 +20,41 @@ function createBuildVersion(): string {
 
 const buildVersion = createBuildVersion();
 
+function readProjectFirebaseDefaults(): Record<string, string> {
+  const googleServicesPath = resolve(__dirname, '../app/google-services.json');
+  if (!existsSync(googleServicesPath)) return {};
+  try {
+    const parsed = JSON.parse(readFileSync(googleServicesPath, 'utf8')) as {
+      project_info?: {
+        project_number?: string;
+        project_id?: string;
+        storage_bucket?: string;
+      };
+      client?: Array<{
+        api_key?: Array<{ current_key?: string }>;
+      }>;
+    };
+    const projectId = parsed.project_info?.project_id?.trim() || '';
+    const storageBucket = parsed.project_info?.storage_bucket?.trim() || '';
+    const messagingSenderId = parsed.project_info?.project_number?.trim() || '';
+    const apiKey =
+      parsed.client?.find((c) => c.api_key?.[0]?.current_key)?.api_key?.[0]?.current_key?.trim() ||
+      '';
+    if (!projectId) return {};
+    return {
+      ...(apiKey ? { apiKey } : {}),
+      authDomain: `${projectId}.firebaseapp.com`,
+      projectId,
+      ...(storageBucket ? { storageBucket } : {}),
+      ...(messagingSenderId ? { messagingSenderId } : {}),
+    };
+  } catch {
+    return {};
+  }
+}
+
+const defaultFirebaseConfig = readProjectFirebaseDefaults();
+
 function formatBytesToMb(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
@@ -165,6 +200,7 @@ export default defineConfig({
   base: '/',
   define: {
     __APP_BUILD_VERSION__: JSON.stringify(buildVersion),
+    __KASKU_DEFAULT_FIREBASE_CONFIG__: JSON.stringify(defaultFirebaseConfig),
   },
   plugins: [react(), tailwindcss(), kaskuVersionStampPlugin(buildVersion)],
   build: {

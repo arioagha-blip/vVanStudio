@@ -1,35 +1,19 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import {
-  Check,
-  Copy,
   Download,
-  ExternalLink,
   FileText,
   Laptop,
   LogIn,
   QrCode,
-  Settings,
   ShieldCheck,
   Smartphone,
   Sparkles,
 } from 'lucide-react';
-import {
-  buildFirebaseConfigJsContent,
-  clearLocalFirebaseConfig,
-  DEFAULT_KASKU_FIREBASE_META,
-  getStoredLocalFirebaseConfig,
-  isUsingLocalFirebaseConfig,
-  isValidFirebaseConfig,
-  parseFirebaseConfigInput,
-  saveLocalFirebaseConfig,
-} from '../lib/firebase';
 import { normalizeClassCode } from '../lib/formatters';
 import { THEME_PALETTES, type ThemeId } from '../types/kasku';
 
 interface LandingPageProps {
   themeId: ThemeId;
-  hasFirebaseConfig: boolean;
-  openConfigNonce: number;
   signingIn: boolean;
   onGoogleSignIn: () => void;
   onOpenTreasurerDemo: () => void;
@@ -40,14 +24,10 @@ interface LandingPageProps {
   onOpenDownload: () => void;
   onOpenInstallGuide: () => void;
   onOpenPrivacy: () => void;
-  onConfigUpdated: () => void;
-  onToast: (message: string, isError?: boolean) => void;
 }
 
 export function LandingPage({
   themeId,
-  hasFirebaseConfig,
-  openConfigNonce,
   signingIn,
   onGoogleSignIn,
   onOpenTreasurerDemo,
@@ -58,32 +38,9 @@ export function LandingPage({
   onOpenDownload,
   onOpenInstallGuide,
   onOpenPrivacy,
-  onConfigUpdated,
-  onToast,
 }: LandingPageProps) {
   const palette = THEME_PALETTES[themeId];
   const [inputVal, setInputVal] = useState('');
-  const [showConfigBox, setShowConfigBox] = useState(false);
-  const [showLocalEditor, setShowLocalEditor] = useState(false);
-  const [configText, setConfigText] = useState('');
-  const [quickApiKey, setQuickApiKey] = useState('');
-  const [quickAppId, setQuickAppId] = useState('');
-  const [configError, setConfigError] = useState<string | null>(null);
-  const [copiedHost, setCopiedHost] = useState(false);
-  const configSectionRef = useRef<HTMLElement | null>(null);
-
-  const activeHost =
-    typeof window !== 'undefined' && window.location.hostname ? window.location.hostname : '';
-  const usingLocalConfig = isUsingLocalFirebaseConfig();
-
-  useEffect(() => {
-    if (openConfigNonce > 0) {
-      setShowConfigBox(true);
-      window.setTimeout(() => {
-        configSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }, 60);
-    }
-  }, [openConfigNonce]);
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -106,71 +63,6 @@ export function LandingPage({
       onOpenClassCode(code);
     }
   };
-
-  const resolveInputConfig = () => {
-    const fromText = parseFirebaseConfigInput(configText);
-    if (fromText) return fromText;
-
-    const cleanKey = quickApiKey.trim();
-    const cleanAppId = quickAppId.trim();
-    if (cleanKey && cleanAppId) {
-      const candidate = {
-        apiKey: cleanKey,
-        appId: cleanAppId,
-        ...DEFAULT_KASKU_FIREBASE_META,
-      };
-      if (isValidFirebaseConfig(candidate)) return candidate;
-    }
-    return null;
-  };
-
-  const handleSaveConfig = (e: FormEvent) => {
-    e.preventDefault();
-    const parsed = resolveInputConfig();
-    if (!parsed) {
-      setConfigError(
-        'Tempel seluruh kode firebaseConfig dari Firebase Console (format JS atau JSON), atau isi kedua kolom apiKey & appId dengan benar.'
-      );
-      return;
-    }
-    saveLocalFirebaseConfig(parsed);
-    setConfigError(null);
-    setShowConfigBox(false);
-    setShowLocalEditor(false);
-    onConfigUpdated();
-    onToast(
-      `Firebase Web terhubung! Pastikan domain "${activeHost || 'host ini'}" juga sudah ditambahkan di Firebase Console -> Authorized domains.`
-    );
-  };
-
-  const handleDownloadFirebaseConfigJs = () => {
-    const parsed = resolveInputConfig() || getStoredLocalFirebaseConfig();
-    if (!parsed) {
-      setConfigError('Isi atau tempel firebaseConfig terlebih dahulu untuk mengunduh firebase-config.js.');
-      return;
-    }
-    const content = buildFirebaseConfigJsContent(parsed);
-    const blob = new Blob([content], { type: 'application/javascript;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'firebase-config.js';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
-    onToast('File firebase-config.js diunduh! Simpan di web-monitor/public/ sebelum deploy Netlify.');
-  };
-
-  const handleCopyHost = () => {
-    if (!activeHost) return;
-    navigator.clipboard?.writeText(activeHost).then(() => {
-      setCopiedHost(true);
-      window.setTimeout(() => setCopiedHost(false), 2000);
-    });
-  };
-
-  const shouldRenderConfigCard = !hasFirebaseConfig || showLocalEditor;
 
   return (
     <div className="mx-auto max-w-2xl space-y-6 px-4 py-6 sm:px-6">
@@ -201,11 +93,7 @@ export function LandingPage({
             className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-2xl bg-white px-5 text-sm font-extrabold text-emerald-900 shadow-lg transition hover:bg-emerald-50 disabled:opacity-60"
           >
             <LogIn className="h-4 w-4" />
-            {signingIn
-              ? 'Menghubungkan Google...'
-              : hasFirebaseConfig
-              ? 'Masuk Bendahara (Google)'
-              : 'Hubungkan Firebase untuk Login Google'}
+            {signingIn ? 'Menghubungkan Google...' : 'Masuk Bendahara (Google)'}
           </button>
 
           <button
@@ -301,172 +189,7 @@ export function LandingPage({
         </div>
       </section>
 
-      {shouldRenderConfigCard && (
-        <section
-          ref={configSectionRef}
-          className="rounded-2xl border border-amber-200/80 bg-amber-50/80 p-4 text-xs text-amber-950 shadow-sm backdrop-blur-lg"
-        >
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="font-bold">
-                {hasFirebaseConfig
-                  ? 'Pengaturan Firebase Web (Tersimpan di Browser Ini)'
-                  : 'Host Eksternal Aktif: Hubungkan Firebase Web 1x'}
-              </p>
-              <p className="mt-1 text-amber-900/90">
-                Halaman <strong>/download</strong>, <strong>/privasi</strong>, dan <strong>Demo</strong> sudah langsung aktif.
-                Agar <strong>Login Google</strong> &amp; data kelas asli berjalan di website ini, hubungkan kode Web App Firebase 1 kali:
-              </p>
-              {activeHost && (
-                <div className="mt-2 flex flex-wrap items-center gap-2">
-                  <span className="font-money rounded-lg border border-amber-300/80 bg-white/80 px-2.5 py-1 text-[11px] font-semibold text-amber-950">
-                    {activeHost}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={handleCopyHost}
-                    className="inline-flex items-center gap-1 rounded-lg border border-amber-300/80 bg-white px-2.5 py-1 text-[11px] font-bold text-amber-900 hover:bg-amber-100/60"
-                  >
-                    {copiedHost ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
-                    {copiedHost ? 'Domain Tersalin' : 'Salin Domain'}
-                  </button>
-                </div>
-              )}
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                if (hasFirebaseConfig && showLocalEditor) {
-                  setShowLocalEditor(false);
-                } else {
-                  setShowConfigBox((prev) => !prev);
-                }
-              }}
-              className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-amber-300/80 bg-white/80 px-2.5 py-1.5 font-semibold text-amber-900"
-            >
-              <Settings className="h-3.5 w-3.5" />
-              {showConfigBox || showLocalEditor ? 'Tutup' : 'Atur'}
-            </button>
-          </div>
-
-          {(showConfigBox || showLocalEditor) && (
-            <form onSubmit={handleSaveConfig} className="mt-3 space-y-3 border-t border-amber-200/80 pt-3">
-              <ol className="list-decimal space-y-1.5 pl-4 text-[11px] leading-relaxed text-amber-950/90">
-                <li>
-                  Buka{' '}
-                  <a
-                    href={`https://console.firebase.google.com/project/${DEFAULT_KASKU_FIREBASE_META.projectId}/settings/general`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-0.5 font-bold underline"
-                  >
-                    Firebase Console → Project Settings
-                    <ExternalLink className="h-3 w-3" />
-                  </a>
-                  , gulir ke <strong>Your apps</strong>, klik ikon <strong>&lt;/&gt; (Web)</strong> (jika belum ada, daftar nama <code>KasKU Web</code>) lalu salin seluruh <code>firebaseConfig</code>.
-                </li>
-                <li>
-                  Buka{' '}
-                  <a
-                    href={`https://console.firebase.google.com/project/${DEFAULT_KASKU_FIREBASE_META.projectId}/authentication/settings`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-0.5 font-bold underline"
-                  >
-                    Authentication → Settings → Authorized domains
-                    <ExternalLink className="h-3 w-3" />
-                  </a>
-                  , klik <strong>Add domain</strong>, lalu tempel domain <strong>{activeHost || 'netlify.app Anda'}</strong>.
-                </li>
-                <li>
-                  Tempel kode <code>const firebaseConfig = {'{ ... }'}</code> di bawah (format JS asli atau JSON sama-sama bisa!), lalu klik <strong>Simpan &amp; Hubungkan</strong>.
-                </li>
-              </ol>
-
-              <textarea
-                rows={4}
-                value={configText}
-                onChange={(e) => setConfigText(e.target.value)}
-                placeholder={'Tempel langsung dari Firebase Console:\nconst firebaseConfig = {\n  apiKey: "AIza...",\n  appId: "1:611636169558:web:..."\n};'}
-                className="glass-input w-full rounded-xl p-2.5 font-mono text-xs text-slate-800"
-              />
-
-              <div className="grid gap-2 sm:grid-cols-2">
-                <div>
-                  <label htmlFor="quick-api-key" className="block text-[11px] font-bold text-amber-900">
-                    Atau isi cepat apiKey
-                  </label>
-                  <input
-                    id="quick-api-key"
-                    type="text"
-                    value={quickApiKey}
-                    onChange={(e) => setQuickApiKey(e.target.value)}
-                    placeholder="AIzaSy..."
-                    className="glass-input mt-1 w-full rounded-xl px-2.5 py-2 font-mono text-xs text-slate-800"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="quick-app-id" className="block text-[11px] font-bold text-amber-900">
-                    dan appId (Web)
-                  </label>
-                  <input
-                    id="quick-app-id"
-                    type="text"
-                    value={quickAppId}
-                    onChange={(e) => setQuickAppId(e.target.value)}
-                    placeholder="1:611636169558:web:..."
-                    className="glass-input mt-1 w-full rounded-xl px-2.5 py-2 font-mono text-xs text-slate-800"
-                  />
-                </div>
-              </div>
-
-              {configError && <p className="font-semibold text-rose-700">{configError}</p>}
-
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="submit"
-                  className="rounded-lg bg-amber-800 px-3 py-1.5 font-bold text-white hover:bg-amber-900"
-                >
-                  Simpan &amp; Hubungkan
-                </button>
-                <button
-                  type="button"
-                  onClick={handleDownloadFirebaseConfigJs}
-                  className="inline-flex items-center gap-1 rounded-lg border border-amber-300/80 bg-white/90 px-3 py-1.5 font-semibold text-amber-900 hover:bg-white"
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  Unduh firebase-config.js
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    clearLocalFirebaseConfig();
-                    setConfigText('');
-                    setQuickApiKey('');
-                    setQuickAppId('');
-                    setShowLocalEditor(false);
-                    onConfigUpdated();
-                  }}
-                  className="rounded-lg border border-amber-300/80 bg-white/80 px-3 py-1.5 font-semibold text-amber-900"
-                >
-                  Hapus Config
-                </button>
-              </div>
-
-              <div className="rounded-xl border border-amber-200/80 bg-white/70 p-2.5 text-[11px] text-amber-950/90">
-                <p className="font-bold">Agar semua teman/siswa otomatis aktif tanpa atur lagi:</p>
-                <p className="mt-0.5">
-                  Di dashboard Netlify → <strong>Site configuration → Environment variables</strong>, tambahkan{' '}
-                  <code>VITE_FIREBASE_API_KEY</code> dan <code>VITE_FIREBASE_APP_ID</code>, lalu klik{' '}
-                  <strong>Deploys → Trigger deploy</strong>.
-                </p>
-              </div>
-            </form>
-          )}
-        </section>
-      )}
-
-      <div className="flex flex-wrap items-center justify-center gap-4 text-center">
+      <div className="text-center">
         <button
           type="button"
           onClick={onOpenPrivacy}
@@ -474,22 +197,6 @@ export function LandingPage({
         >
           Kebijakan Privasi &amp; Keamanan Data KasKU
         </button>
-        {hasFirebaseConfig && usingLocalConfig && (
-          <button
-            type="button"
-            onClick={() => {
-              const saved = getStoredLocalFirebaseConfig();
-              if (saved) {
-                setQuickApiKey(saved.apiKey || '');
-                setQuickAppId(saved.appId || '');
-              }
-              setShowLocalEditor((prev) => !prev);
-            }}
-            className="text-xs font-semibold text-amber-700 underline-offset-2 hover:text-amber-900 hover:underline"
-          >
-            Atur Ulang Config Firebase Web
-          </button>
-        )}
       </div>
     </div>
   );

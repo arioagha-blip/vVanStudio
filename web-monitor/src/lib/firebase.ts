@@ -40,10 +40,13 @@ export const FIRESTORE_DB_ID = 'ai-studio-android-kaskelas-f3a49f51-0a0a-4c83-ad
 const LOCAL_CONFIG_STORAGE_KEY = 'kasku_firebase_web_config';
 
 export const DEFAULT_KASKU_FIREBASE_META = {
-  projectId: 'gen-lang-client-0505445186',
-  authDomain: 'gen-lang-client-0505445186.firebaseapp.com',
-  storageBucket: 'gen-lang-client-0505445186.firebasestorage.app',
-  messagingSenderId: '611636169558',
+  projectId: __KASKU_DEFAULT_FIREBASE_CONFIG__?.projectId || 'gen-lang-client-0505445186',
+  authDomain:
+    __KASKU_DEFAULT_FIREBASE_CONFIG__?.authDomain || 'gen-lang-client-0505445186.firebaseapp.com',
+  storageBucket:
+    __KASKU_DEFAULT_FIREBASE_CONFIG__?.storageBucket ||
+    'gen-lang-client-0505445186.firebasestorage.app',
+  messagingSenderId: __KASKU_DEFAULT_FIREBASE_CONFIG__?.messagingSenderId || '611636169558',
 } as const;
 
 declare global {
@@ -59,9 +62,7 @@ export function isValidFirebaseConfig(cfg: unknown): cfg is FirebaseOptions {
     typeof candidate.apiKey === 'string' &&
       candidate.apiKey.trim().length >= 10 &&
       typeof candidate.projectId === 'string' &&
-      candidate.projectId.trim().length > 0 &&
-      typeof candidate.appId === 'string' &&
-      candidate.appId.trim().length >= 10
+      candidate.projectId.trim().length > 0
   );
 }
 
@@ -74,7 +75,7 @@ function withDefaultFirebaseMeta(candidate: Partial<FirebaseOptions> | null | un
     storageBucket: candidate.storageBucket?.trim() || DEFAULT_KASKU_FIREBASE_META.storageBucket,
     messagingSenderId:
       candidate.messagingSenderId?.trim() || DEFAULT_KASKU_FIREBASE_META.messagingSenderId,
-    appId: candidate.appId?.trim(),
+    ...(candidate.appId?.trim() ? { appId: candidate.appId.trim() } : {}),
     ...(candidate.measurementId?.trim() ? { measurementId: candidate.measurementId.trim() } : {}),
   };
   return isValidFirebaseConfig(normalized) ? normalized : null;
@@ -125,18 +126,6 @@ export function parseFirebaseConfigInput(raw: string): FirebaseOptions | null {
   return withDefaultFirebaseMeta(extracted);
 }
 
-export function buildFirebaseConfigJsContent(config: FirebaseOptions): string {
-  const payload = {
-    apiKey: config.apiKey || '',
-    authDomain: config.authDomain || DEFAULT_KASKU_FIREBASE_META.authDomain,
-    projectId: config.projectId || DEFAULT_KASKU_FIREBASE_META.projectId,
-    storageBucket: config.storageBucket || DEFAULT_KASKU_FIREBASE_META.storageBucket,
-    messagingSenderId: config.messagingSenderId || DEFAULT_KASKU_FIREBASE_META.messagingSenderId,
-    appId: config.appId || '',
-  };
-  return `window.KASKU_FIREBASE_CONFIG = ${JSON.stringify(payload, null, 2)};\n`;
-}
-
 function readEnvFirebaseConfig(): FirebaseOptions | null {
   const rawEnvConfig = import.meta.env.VITE_FIREBASE_CONFIG;
   if (rawEnvConfig) {
@@ -145,11 +134,12 @@ function readEnvFirebaseConfig(): FirebaseOptions | null {
   }
 
   const apiKey = import.meta.env.VITE_FIREBASE_API_KEY?.trim();
-  const appId = import.meta.env.VITE_FIREBASE_APP_ID?.trim();
-  if (apiKey && appId) {
+  if (apiKey) {
     return withDefaultFirebaseMeta({
       apiKey,
-      appId,
+      ...(import.meta.env.VITE_FIREBASE_APP_ID?.trim()
+        ? { appId: import.meta.env.VITE_FIREBASE_APP_ID.trim() }
+        : {}),
       authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
       projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
       storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
@@ -170,10 +160,6 @@ export function getStoredLocalFirebaseConfig(): FirebaseOptions | null {
     // Ignore malformed stored config
   }
   return null;
-}
-
-export function isUsingLocalFirebaseConfig(): boolean {
-  return Boolean(getStoredLocalFirebaseConfig());
 }
 
 export async function resolveFirebaseConfig(): Promise<FirebaseOptions | null> {
@@ -197,7 +183,12 @@ export async function resolveFirebaseConfig(): Promise<FirebaseOptions | null> {
     return envConfig;
   }
 
-  return getStoredLocalFirebaseConfig();
+  const localConfig = getStoredLocalFirebaseConfig();
+  if (localConfig) {
+    return localConfig;
+  }
+
+  return withDefaultFirebaseMeta(__KASKU_DEFAULT_FIREBASE_CONFIG__);
 }
 
 function resetCachedFirebaseInstances(): void {
@@ -265,9 +256,7 @@ export async function subscribeAuthState(cb: (user: User | null) => void): Promi
 export async function signInWithGoogleWeb(): Promise<User | null> {
   const auth = await getKasAuth();
   if (!auth) {
-    throw new Error(
-      'Konfigurasi Firebase Web belum terpasang di host ini. Tempel kode firebaseConfig di panel "Hubungkan Firebase Web" terlebih dahulu.'
-    );
+    throw new Error('Konfigurasi Firebase Web belum tersedia.');
   }
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
@@ -300,7 +289,7 @@ export async function signInWithGoogleWeb(): Promise<User | null> {
     }
     if (code === 'auth/invalid-api-key' || code === 'auth/api-key-not-valid') {
       throw new Error(
-        'apiKey atau appId Firebase Web tidak cocok. Periksa kembali config dari Firebase Console -> Project settings.'
+        'API Key Firebase tidak valid untuk website ini. Periksa pembatasan HTTP referrer key di Google Cloud Console.'
       );
     }
     if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
